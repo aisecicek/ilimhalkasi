@@ -1,61 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- İlim Halkası: logo.svg'deki yuvarlak rozet; krem zemin, altın halka, zeytin noktalar, kemer ve açık kitap. Hilal yok. -->
+<!-- İlim Halkası: kullanıcının ilk logosu referans alınarak kare uygulama ikonuna uyarlandı. Koyu yeşil zemin, sivri kemer, yeşil kubbe + minareler, ön planda açık kitap, altta altın yay. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="240"
     android:viewportHeight="240">
 
-    <!-- Krem rozet -->
-    <path android:fillColor="#F8F1E0"
-        android:strokeColor="#4C5A3C" android:strokeWidth="2.5"
-        android:pathData="M190 120 A70 70 0 1 1 50 120 A70 70 0 1 1 190 120 Z" />
+    <!-- Koyu yeşil zemin -->
+    <path android:fillColor="#1F4D3D" android:pathData="M0 0 H240 V240 H0 Z" />
 
-    <!-- Altın iç halka -->
-    <path android:fillColor="#00000000"
-        android:strokeColor="#C69C3A" android:strokeWidth="2" android:strokeAlpha="0.85"
-        android:pathData="M181 120 A61 61 0 1 1 59 120 A61 61 0 1 1 181 120 Z" />
+    <!-- Sivri kemer çerçevesi -->
+    <path android:fillColor="#FAF7F0"
+        android:strokeColor="#C69C3A" android:strokeWidth="2.5" android:strokeLineJoin="round"
+        android:pathData="M120 48 C112 66 92 80 80 98 C72 110 68 122 68 134 L68 158 L172 158 L172 134 C172 122 168 110 160 98 C148 80 128 66 120 48 Z" />
 
-    <!-- Sekiz zeytin noktası -->
-    <group android:fillColor="#61714A">
-        <path android:pathData="M177 120 A5 5 0 1 1 167 120 A5 5 0 1 1 177 120 Z" />
-        <path android:pathData="M160.8 156.8 A5 5 0 1 1 150.8 156.8 A5 5 0 1 1 160.8 156.8 Z" />
-        <path android:pathData="M125 177 A5 5 0 1 1 115 177 A5 5 0 1 1 125 177 Z" />
-        <path android:pathData="M88.2 156.8 A5 5 0 1 1 78.2 156.8 A5 5 0 1 1 88.2 156.8 Z" />
-        <path android:pathData="M73 120 A5 5 0 1 1 63 120 A5 5 0 1 1 73 120 Z" />
-        <path android:pathData="M88.2 83.2 A5 5 0 1 1 78.2 83.2 A5 5 0 1 1 88.2 83.2 Z" />
-        <path android:pathData="M125 63 A5 5 0 1 1 115 63 A5 5 0 1 1 125 63 Z" />
-        <path android:pathData="M160.8 83.2 A5 5 0 1 1 150.8 83.2 A5 5 0 1 1 160.8 83.2 Z" />
-    </group>
+    <!-- Kemer içi zemin -->
+    <path android:fillColor="#163D2B"
+        android:pathData="M120 56 C114 71 96 84 86 100 C79 111 76 121 76 132 L76 156 L164 156 L164 132 C164 121 161 111 154 100 C144 84 126 71 120 56 Z" />
 
-    <!-- Altın elmas -->
-    <path android:fillColor="#00000000"
-        android:strokeColor="#C69C3A" android:strokeWidth="1.6" android:strokeAlpha="0.7"
-        android:strokeLineJoin="round"
-        android:pathData="M120 64 L168 120 L120 176 L72 120 Z" />
+    <!-- İbadet salonu -->
+    <path android:fillColor="#2E6B4A" android:pathData="M94 112 H146 V134 H94 Z" />
+    <path android:fillColor="#D4AF37" android:pathData="M102 118 H105 V126 H102 Z" />
+    <path android:fillColor="#D4AF37" android:pathData="M118 118 H121 V126 H118 Z" />
+    <path android:fillColor="#D4AF37" android:pathData="M134 118 H137 V126 H134 Z" />
 
-    <!-- Dış kemer -->
-    <path android:fillColor="#00000000"
-        android:strokeColor="#C69C3A" android:strokeWidth="4"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M92 136 V104 C92 86 104 72 120 72 C136 72 148 86 148 104 V136" />
+    <!-- Sol minare -->
+    <path android:fillColor="#EAE2D0"
+        android:strokeColor="#C69C3A" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M82 132 V100 H90 V132 Z" />
+    <path android:fillColor="#EAE2D0"
+        android:strokeColor="#C69C3A" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M82 100 L86 90 L90 100 Z" />
+    <path android:fillColor="#C69C3A" android:pathData="M81 106 H91 V108 H81 Z" />
+    <path android:fillColor="#C69C3A" android:pathData="M81 120 H91 V122 H81 Z" />
 
-    <!-- İç kemer -->
-    <path android:fillColor="#00000000"
-        android:strokeColor="#4C5A3C" android:strokeWidth="2" android:strokeAlpha="0.55"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M102 136 V106 C102 94 110 84 120 84 C130 84 138 94 138 106 V136" />
+    <!-- Sağ minare -->
+    <path android:fillColor="#EAE2D0"
+        android:strokeColor="#C69C3A" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M150 132 V100 H158 V132 Z" />
+    <path android:fillColor="#EAE2D0"
+        android:strokeColor="#C69C3A" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M150 100 L154 90 L158 100 Z" />
+    <path android:fillColor="#C69C3A" android:pathData="M149 106 H159 V108 H149 Z" />
+    <path android:fillColor="#C69C3A" android:pathData="M149 120 H159 V122 H149 Z" />
 
-    <!-- Açık kitap -->
-    <path android:fillColor="#61714A"
-        android:strokeColor="#2F3A24" android:strokeWidth="1.5" android:strokeLineJoin="round"
-        android:pathData="M80 145 C94 142 108 142 120 147 C132 142 146 142 160 145 V168 C146 165 132 165 120 170 C108 165 94 165 80 168 Z" />
+    <!-- Yeşil kubbe ve altın alem -->
+    <path android:fillColor="#2E7D57"
+        android:strokeColor="#C69C3A" android:strokeWidth="2" android:strokeLineJoin="round"
+        android:pathData="M98 112 A22 22 0 0 1 142 112 Z" />
     <path android:fillColor="#00000000"
-        android:strokeColor="#D9BB78" android:strokeWidth="1.4"
-        android:strokeLineCap="round"
-        android:pathData="M88 154 C98 152 108 153 116 157" />
+        android:strokeColor="#D4AF37" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M120 90 V82" />
+    <path android:fillColor="#D4AF37"
+        android:pathData="M118.5 81 A1.5 1.5 0 1 0 121.5 81 A1.5 1.5 0 1 0 118.5 81 Z" />
+
+    <!-- Ön planda geniş açık kitap -->
+    <path android:fillColor="#FAF7F0"
+        android:strokeColor="#C8BFA8" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M120 136 C106 124 86 122 66 128 L70 160 C88 156 106 158 120 166 Z" />
+    <path android:fillColor="#FAF7F0"
+        android:strokeColor="#C8BFA8" android:strokeWidth="1.2" android:strokeLineJoin="round"
+        android:pathData="M120 136 C134 124 154 122 174 128 L170 160 C152 156 134 158 120 166 Z" />
     <path android:fillColor="#00000000"
-        android:strokeColor="#D9BB78" android:strokeWidth="1.4"
-        android:strokeLineCap="round"
-        android:pathData="M152 154 C142 152 132 153 124 157" />
+        android:strokeColor="#C69C3A" android:strokeWidth="1" android:strokeAlpha="0.85"
+        android:pathData="M80 142 C92 138 104 140 113 146" />
+    <path android:fillColor="#00000000"
+        android:strokeColor="#C69C3A" android:strokeWidth="1" android:strokeAlpha="0.85"
+        android:pathData="M160 142 C148 138 136 140 127 146" />
+    <path android:fillColor="#00000000"
+        android:strokeColor="#C69C3A" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M120 136 V166" />
+
+    <!-- Altta altın yay -->
+    <path android:fillColor="#00000000"
+        android:strokeColor="#C69C3A" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M84 166 C96 176 108 180 120 182 C132 180 144 176 156 166" />
 </vector>

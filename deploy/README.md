@@ -138,9 +138,10 @@ sonraki aşamada `assembleRelease` + upload key ile imzalama eklenir.
 
 ## 5. Play Store öncesi kontrol listesi
 
-Uygulama ikonu `logo.svg`’deki rozet diline döndürüldü: hilal yok; krem daire,
-altın halka, sekiz zeytin noktası, altın kemer ve açık kitap 66dp güvenli daire
-içinde merkezli, önceki denemelerden daha büyük ve göz alıcı. Adaptive icon
+Uygulama ikonu, kullanıcının ilk logosu referans alınarak kare formata
+uyarlandı: hilal yok; koyu yeşil zemin, sivri krem kemer, yeşil kubbe ve iki
+minare, ön planda geniş açık kitap ve altta altın yay 66dp güvenli daire içinde
+merkezli. Adaptive icon
 `drawable/ic_launcher_foreground.xml`, mağaza PNG’leri `deploy/icons/` içinde.
 PNG’leri yeniden üretmek için `deploy/icons/render_icon.ps1` dosyasını çalıştırın.
 
