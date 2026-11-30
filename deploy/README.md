@@ -138,7 +138,8 @@ sonraki aşamada `assembleRelease` + upload key ile imzalama eklenir.
 
 ## 5. Play Store öncesi kontrol listesi
 
-Uygulama ikonu sadeleştirildi: alttaki hilal kaldırıldı; altın kemer ve açık kitap
+Uygulama ikonu sadeleştirildi: alttaki hilal kaldırıldı; altın kemer içinde
+Mescid-i Nebevi (yeşil kubbe, iki minare, ibadet salonu) ve tabanda açık kitap
 66dp güvenli daire içinde merkezli ve biraz büyütülmüş durumda. Adaptive icon
 `drawable/ic_launcher_foreground.xml`, mağaza PNG’leri `deploy/icons/` içinde.
 PNG’leri yeniden üretmek için `deploy/icons/render_icon.ps1` dosyasını çalıştırın.
