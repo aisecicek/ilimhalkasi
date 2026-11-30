@@ -330,6 +330,16 @@ class SmokeAPITests(unittest.TestCase):
         self.assertTrue(body.get("user"))
         return opener, body["user"]
 
+    def reset_codes_for(self, email: str) -> list[str]:
+        path = self.tmp_dir / "password_reset_outbox.txt"
+        if not path.is_file():
+            return []
+        lines = [
+            line for line in path.read_text(encoding="utf-8").splitlines()
+            if " | {} | ".format(email) in line
+        ]
+        return re.findall(r"Doğrulama kodu:\s*(\d{6})", "\n".join(lines))
+
     # ---- tests ---------------------------------------------------------
 
     def test_public_health_and_bootstrap_keys(self) -> None:
@@ -910,7 +920,7 @@ class SmokeAPITests(unittest.TestCase):
         self.assertEqual(status, 200, "privacy notice failed: {}".format(notice))
         self.assertTrue(notice.get("contact"), "KVKK contact must be configured")
         self.assertEqual(notice["retention"]["sessions_days"], 30)
-        self.assertEqual(notice["retention"]["reset_link_hours"], 1)
+        self.assertEqual(notice["retention"]["reset_code_hours"], 1)
         self.assertEqual(notice["retention"]["deleted_post_tombstone_days"], 90)
 
         status, body = self.get("/api/me/export", opener=self.anon_opener)
@@ -1153,7 +1163,7 @@ class SmokeAPITests(unittest.TestCase):
         status, body = self.post("/api/forgot-password", {"email": ADMIN_EMAIL}, opener=self.anon_opener)
         self.assertEqual(status, 200, "forgot-password failed: {}".format(body))
         self.assertTrue(body.get("ok"))
-        self.assertNotIn("dev_link", body, "reset links must never be returned to the client")
+        self.assertNotIn("code", body, "reset codes must never be returned to the client")
 
         # Positive control: an ordinary user receives a generic response too.
         normal_opener, user = self.register_user()
@@ -1161,9 +1171,125 @@ class SmokeAPITests(unittest.TestCase):
             "/api/forgot-password", {"email": user["email"]}, opener=normal_opener
         )
         self.assertEqual(status, 200)
-        self.assertNotIn("dev_link", normal_body, "reset links must never be returned to the client")
+        self.assertNotIn("code", normal_body, "reset codes must never be returned to the client")
         outbox = (self.tmp_dir / "password_reset_outbox.txt").read_text(encoding="utf-8")
-        self.assertIn(user["email"], outbox, "the link should be stored server-side only")
+        self.assertIn(user["email"], outbox, "the code should be stored server-side only")
+        self.assertRegex(outbox, r"Doğrulama kodu: \d{6}")
+        self.assertNotIn(ADMIN_EMAIL, outbox, "admin accounts must never receive a reset code")
+
+    def test_password_reset_code_flow_and_resend(self) -> None:
+        _, user = self.register_user()
+        suffix = user["email"].split("@", 1)[0].split(".", 1)[1]
+        old_password = "SmokeTest-{}".format(suffix)
+        new_password = "YeniSifre-{}!".format(suffix)
+
+        status, body = self.post("/api/forgot-password", {"email": user["email"]}, opener=self.anon_opener)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["message"], "E-posta kayıtlıysa doğrulama kodu gönderildi.")
+        codes = self.reset_codes_for(user["email"])
+        self.assertEqual(len(codes), 1, "one reset code should be written to the outbox")
+        first_code = codes[0]
+
+        wrong_code = "000000" if first_code != "000000" else "999999"
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": wrong_code}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 400, body)
+        self.assertEqual(body["error"], "Doğrulama kodu geçersiz veya süresi dolmuş")
+
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": "12345"}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 400, body)
+        self.assertEqual(body["error"], "Doğrulama kodu geçersiz veya süresi dolmuş")
+
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": first_code}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["ok"])
+
+        # Resend invalidates the previous code and keeps the same generic response.
+        second_code = first_code
+        for _ in range(4):
+            status, body = self.post("/api/forgot-password", {"email": user["email"]}, opener=self.anon_opener)
+            self.assertEqual(status, 200, body)
+            codes = self.reset_codes_for(user["email"])
+            self.assertGreaterEqual(len(codes), 2, "resend should append a fresh code")
+            second_code = codes[-1]
+            if second_code != first_code:
+                break
+        self.assertNotEqual(second_code, first_code, "resend must issue a different code")
+
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": first_code}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 400, body)
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": second_code}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 200, body)
+
+        status, body = self.post(
+            "/api/reset-password",
+            {"email": user["email"], "code": wrong_code, "password": new_password},
+            opener=self.anon_opener,
+        )
+        self.assertEqual(status, 400, body)
+        status, body = self.post(
+            "/api/reset-password",
+            {"email": user["email"], "code": second_code, "password": new_password},
+            opener=self.anon_opener,
+        )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["message"], "Şifren güncellendi. Yeniden giriş yapabilirsin.")
+
+        old_login, _ = _new_opener()
+        status, _ = self.post(
+            "/api/login", {"email": user["email"], "password": old_password}, opener=old_login
+        )
+        self.assertEqual(status, 401, "old password must stop working after reset")
+        fresh_login, _ = _new_opener()
+        status, body = self.post(
+            "/api/login", {"email": user["email"], "password": new_password}, opener=fresh_login
+        )
+        self.assertEqual(status, 200, body)
+
+        # A used code cannot be replayed.
+        status, body = self.post(
+            "/api/reset-password",
+            {"email": user["email"], "code": second_code, "password": "BaskaSifre-123!"},
+            opener=self.anon_opener,
+        )
+        self.assertEqual(status, 400, body)
+
+    def test_expired_reset_code_is_rejected(self) -> None:
+        _, user = self.register_user()
+        status, _ = self.post("/api/forgot-password", {"email": user["email"]}, opener=self.anon_opener)
+        self.assertEqual(status, 200)
+        codes = self.reset_codes_for(user["email"])
+        self.assertEqual(len(codes), 1)
+        token_hash = hashlib.sha256(codes[0].encode("utf-8")).hexdigest()
+        conn = sqlite3.connect(self.tmp_dir / DB_FILENAME)
+        try:
+            conn.execute(
+                "UPDATE password_resets SET expires_at=? WHERE token_hash=?",
+                (int(time.time()) - 10, token_hash),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, body = self.post(
+            "/api/verify-reset-code", {"email": user["email"], "code": codes[0]}, opener=self.anon_opener
+        )
+        self.assertEqual(status, 400, body)
+        status, body = self.post(
+            "/api/reset-password",
+            {"email": user["email"], "code": codes[0], "password": "SuresiGecen-123!"},
+            opener=self.anon_opener,
+        )
+        self.assertEqual(status, 400, body)
 
     def test_non_admin_cannot_use_admin_endpoints(self) -> None:
         opener, user = self.register_user()

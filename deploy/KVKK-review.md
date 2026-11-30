@@ -9,7 +9,7 @@ avukatın karar vermesi gereken başlıkları özetler. Uygulama içi metin
 | Metin | Kod tarafı | Durum |
 | --- | --- | --- |
 | Oturum 30 gün | `SESSION_DAYS = 30`, `Max-Age` | Uyumlu |
-| Şifre sıfırlama / doğrulama 1 saat | `RESET_TTL_SECONDS = 3600` | Uyumlu |
+| Şifre sıfırlama kodu / e-posta doğrulama bağlantısı 1 saat | `RESET_TTL_SECONDS = 3600` | Uyumlu |
 | Süresi dolan kayıtlar temizlenir | `cleanup_expired_data()` açılışta + yönetici bakımında | Uyumlu |
 | 200 paylaşım sınırı, eskisi akıştan çıkar, silinmez | sunucu + istemci cap, `deleted_posts` 90 gün | Uyumlu |
 | Günlük yedek, son 7 gün | `backup_database()`, `BACKUP_KEEP = 7` | Uyumlu |

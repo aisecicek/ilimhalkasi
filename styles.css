@@ -1857,6 +1857,8 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 .auth-forgot:hover { text-decoration: underline; }
 .reset-hint { margin: 10px 0 0; padding: 9px 11px; border: 1px dashed var(--line-gold); border-radius: 8px; background: rgba(166,110,56,.07); color: var(--ink-soft); font-size: 10.5px; line-height: 1.6; word-break: break-all; }
 .reset-hint[hidden] { display: none; }
+#reset-code { letter-spacing: .32em; text-align: center; font-variant-numeric: tabular-nums; }
+.code-resend { margin: 12px 0 2px; text-align: center; }
 .auth-foot { margin: 20px 0 0; color: var(--ink-faint); font-size: 9.5px; letter-spacing: .1em; }
 .nav-item--logout { margin-top: 10px; color: var(--copper); }
 .book-search-form { display: flex; gap: 8px; margin: 4px 0 14px; }

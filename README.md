@@ -49,9 +49,9 @@ E-posta: admin@ilimhalkasi.local
 
 Şifre büyük/küçük harfe duyarlıdır ve veritabanında PBKDF2 ile tuzlanmış saklanır. Yönetim menüsü yalnızca bu hesapta görünür. Üretimde `IH_ADMIN_PASSWORD` tanımlanmalı; varsayılan şifre yalnızca yerel geliştirme içindir.
 
-**Şifremi unuttum:** Kayıtlı olup olmamadan aynı yanıt döner; hesap varlığı sızmaz. Yönetici ve sistem hesapları şifre sıfırlamadan hariç tutulur. Tek kullanımlık, 1 saat geçerli bağlantının yalnızca SHA-256 özeti saklanır. SMTP tanımlıysa e-posta gönderilir; tanımlı değilse bağlantı sunucudaki `password_reset_outbox.txt` dosyasına yazılır. Bağlantı API yanıtında **asla** döndürülmez. Ortam değişkenleri: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS`, `APP_BASE_URL`.
+**Şifremi unuttum:** Kayıtlı olup olmamadan aynı yanıt döner; hesap varlığı sızmaz. Yönetici, topluluk ve sistem hesapları şifre sıfırlamadan hariç tutulur. Akış üç aşamadır: e-posta → 6 haneli doğrulama kodu → yeni şifre. Kod ekranındaki **Doğrulama kodunu tekrar gönder** bağlantısı yeni kod ister. Tek kullanımlık, 1 saat geçerli kodun yalnızca SHA-256 özeti saklanır; yeni kod istenince önceki kod geçersiz olur. SMTP tanımlıysa e-posta gönderilir; tanımlı değilse kod sunucudaki `password_reset_outbox.txt` dosyasına yazılır. Kod API yanıtında **asla** döndürülmez. Ortam değişkenleri: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS`.
 
-**E-posta doğrulaması:** Üretimde (`ILIMHALKASI_PRODUCTION=1`) kayıt sonrası oturum açılmaz; tek kullanımlık doğrulama bağlantısı e-postaya gönderilir. Giriş ekranındaki **Doğrulama bağlantısını yeniden gönder** düğmesi yeni bağlantı ister. Geliştirmede doğrulama varsayılan olarak kapalıdır, böylece SMTP olmadan giriş yapılabilir.
+**E-posta doğrulaması:** Üretimde (`ILIMHALKASI_PRODUCTION=1`) kayıt sonrası oturum açılmaz; tek kullanımlık doğrulama bağlantısı e-postaya gönderilir. Geliştirmede doğrulama varsayılan olarak kapalıdır, böylece SMTP olmadan giriş yapılabilir.
 
 ## Neler var?
 
@@ -107,7 +107,7 @@ Ayarlar → **Kişisel verilerim** alanında aydınlatma metni ve **Verilerimi d
 | Veri | Saklama süresi |
 | --- | --- |
 | Oturumlar | 30 gün; süresi dolanlar açılışta silinir |
-| Şifre sıfırlama bağlantıları | 1 saat; kullanılmış/süresi dolan kayıtlar ve yerel kutup temizlenir |
+| Şifre sıfırlama kodları | 1 saat; kullanılmış/süresi dolan kayıtlar ve yerel kutu temizlenir |
 | Silinen paylaşım kimlikleri | 90 gün; akış senkronizasyonu için tutulur |
 | Yedekler | Günlük alınır, son 7 gün tutulur |
 | Paylaşımlar, yorumlar, raflar, mesajlar | Hesap silinene kadar; silme işlemiyle kaldırılır |
@@ -157,7 +157,7 @@ Testler kaynak dosyaları ve veritabanının bir kopyasını geçici dizine alı
 - `scholars_data.py` — âlim/yazar verisi
 - `favicon.svg` — statik amblem yedeği (çalışma anında tema ile yeniden üretilir)
 - `vendor/lucide-1.80.0.min.js` — yerel ikon kütüphanesi (harici CDN kullanılmaz)
-- `password_reset_outbox.txt` — SMTP yokken sıfırlama/doğrulama bağlantılarının yazıldığı dosya
+- `password_reset_outbox.txt` — SMTP yokken sıfırlama kodlarının ve e-posta doğrulama bağlantılarının yazıldığı dosya
 
 ## Not
 

@@ -83,6 +83,7 @@ RATE_LIMITS = {
     "/api/register": (5, 3600),
     "/api/login": (10, 300),
     "/api/forgot-password": (5, 3600),
+    "/api/verify-reset-code": (10, 3600),
     "/api/resend-verification": (5, 3600),
     "/api/reset-password": (10, 3600),
 }
@@ -92,6 +93,7 @@ CSRF_EXEMPT = frozenset({
     "/api/register",
     "/api/login",
     "/api/forgot-password",
+    "/api/verify-reset-code",
     "/api/resend-verification",
     "/api/reset-password",
 })
@@ -115,7 +117,7 @@ SMTP_USER = os.environ.get("SMTP_USER", "").strip()
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", "") or SMTP_USER or "İlim Halkası <noreply@ilimhalkasi.local>"
 SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "1").strip() not in ("0", "false", "False", "no")
-# SMTP olmadığında bağlantılar yalnızca sunucu tarafındaki kutuya yazılır;
+# SMTP olmadığında sıfırlama kodları yalnızca sunucu tarafındaki kutuya yazılır;
 # yanıtta asla döndürülmez. DB ile aynı Veri dizininde tutulur.
 RESET_OUTBOX = DATA_DIR / "password_reset_outbox.txt"
 # Ters proxy (Caddy/Nginx) HTTPS sonlandırdığında oturum çerezini Secure yap.
@@ -1995,8 +1997,21 @@ def record_migrations(conn: sqlite3.Connection) -> None:
         )
 
 
+def outbox_reset_token(line: str) -> str:
+    """Yerel kutu satırındaki sıfırlama kodunu (veya eski bağlantıyı) çıkarır."""
+    parts = line.split(" | ", 2)
+    if len(parts) < 3:
+        return ""
+    payload = parts[2].strip()
+    match = re.search(r"(?:kod|code)\s*:\s*(\d{6})", payload, re.IGNORECASE)
+    if match:
+        return match.group(1)
+    # Eski bağlantı tabanlı kayıtların temizlenebilmesi için geriye uyumluluk.
+    return urllib.parse.parse_qs(urllib.parse.urlparse(payload).query).get("reset", [""])[0]
+
+
 def cleanup_reset_outbox(conn: sqlite3.Connection) -> int:
-    """Yerel kutuda yalnızca hâlâ geçerli sıfırlama bağlantılarını bırakır."""
+    """Yerel kutuda yalnızca hâlâ geçerli sıfırlama kodlarını bırakır."""
     if not RESET_OUTBOX.exists():
         return 0
     try:
@@ -2011,11 +2026,7 @@ def cleanup_reset_outbox(conn: sqlite3.Connection) -> int:
     }
     kept = []
     for line in lines:
-        parts = line.split(" | ", 2)
-        if len(parts) < 3:
-            continue
-        link = parts[2].strip()
-        token = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("reset", [""])[0]
+        token = outbox_reset_token(line)
         if token and hashlib.sha256(token.encode("utf-8")).hexdigest() in active:
             kept.append(line)
     try:
@@ -2175,7 +2186,7 @@ def privacy_notice() -> dict:
         "contact": KVKK_CONTACT,
         "retention": {
             "sessions_days": SESSION_DAYS,
-            "reset_link_hours": int(RESET_TTL_SECONDS / 3600),
+            "reset_code_hours": int(RESET_TTL_SECONDS / 3600),
             "deleted_post_tombstone_days": DELETED_POST_TTL_DAYS,
             "backup_days": BACKUP_KEEP,
             "user_content": "account_lifetime",
@@ -3925,6 +3936,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.login(body)
         if path == "/api/forgot-password":
             return self.forgot_password(body)
+        if path == "/api/verify-reset-code":
+            return self.verify_reset_code(body)
         if path == "/api/resend-verification":
             return self.resend_verification(body)
         if path == "/api/reset-password":
@@ -4143,7 +4156,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "E-posta veya şifre hatalı"}, 401)
             if REQUIRE_EMAIL_VERIFICATION and not user["email_verified"]:
                 return self.send_json({
-                    "error": "E-postanı doğrulaman gerekiyor. Doğrulama bağlantısını yeniden göndermek için giriş ekranını kullan."
+                    "error": "E-postanı doğrulaman gerekiyor. Kayıt e-postandaki doğrulama bağlantısını kontrol et."
                 }, 403)
             token = secrets.token_urlsafe(32)
             conn.execute(
@@ -4155,15 +4168,15 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    def send_reset_email(self, email: str, name: str, link: str) -> tuple[bool, str]:
+    def send_reset_email(self, email: str, name: str, code: str) -> tuple[bool, str]:
         message = EmailMessage()
-        message["Subject"] = "İlim Halkası — Şifre sıfırlama"
+        message["Subject"] = "İlim Halkası — Şifre sıfırlama kodu"
         message["From"] = SMTP_FROM
         message["To"] = email
         message.set_content(
             f"Merhaba {name},\n\n"
-            "Şifreni sıfırlamak için aşağıdaki bağlantıyı kullanabilirsin "
-            f"(1 saat geçerli):\n\n{link}\n\n"
+            "Şifreni sıfırlamak için doğrulama kodunu uygulamaya gir "
+            f"(1 saat geçerli):\n\n{code}\n\n"
             "Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.\n\n"
             "İlim Halkası"
         )
@@ -4180,10 +4193,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # SMTP hatası yerel kutuya düşer.
                 detail = f"E-posta gönderilemedi: {exc}"
         else:
-            detail = "SMTP ayarlanmadı; bağlantı yerel kutuya kaydedildi."
+            detail = "SMTP ayarlanmadı; doğrulama kodu yerel kutuya kaydedildi."
         try:
             with RESET_OUTBOX.open("a", encoding="utf-8") as handle:
-                handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} | {email} | {link}\n")
+                handle.write(
+                    f"{time.strftime('%Y-%m-%d %H:%M:%S')} | {email} | Doğrulama kodu: {code}\n"
+                )
         except OSError as exc:
             detail += f" Yerel kayıt yazılamadı: {exc}"
         return False, detail
@@ -4262,19 +4277,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def forgot_password(self, body: dict) -> None:
         email = str(body.get("email", "")).strip().lower()
+        # Hesabın var olup olmadığı, gönderim başarısızlığı dâhil her durumda aynı yanıt.
+        generic = {"ok": True, "message": "E-posta kayıtlıysa doğrulama kodu gönderildi."}
         conn = connect()
         try:
             user = conn.execute(
                 "SELECT * FROM users WHERE email=? AND is_community=0 AND is_admin=0 AND is_system=0", (email,)
             ).fetchone()
-            # Kullanıcı yoksayılamadığında da aynı yanıt döner; hesap varlığı sızmaz.
             if not user:
-                return self.send_json({
-                    "ok": True,
-                    "message": "E-posta kayıtlıysa sıfırlama bağlantısı gönderildi."
-                })
-            token = secrets.token_urlsafe(32)
-            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+                return self.send_json(generic)
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            token_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
             created = now()
             conn.execute(
                 "UPDATE password_resets SET used=1 WHERE user_id=? AND used=0", (user["id"],)
@@ -4285,39 +4298,64 @@ class Handler(BaseHTTPRequestHandler):
                 (token_hash, user["id"], int(created + RESET_TTL_SECONDS), int(created)),
             )
             conn.commit()
-            link = f"{APP_BASE_URL}/?reset={token}"
-            sent, detail = self.send_reset_email(email, user["display_name"], link)
-            return self.send_json({
-                "ok": True,
-                "message": "E-posta kayıtlıysa sıfırlama bağlantısı gönderildi."
-            })
+            self.send_reset_email(email, user["display_name"], code)
+            return self.send_json(generic)
+        finally:
+            conn.close()
+
+    @staticmethod
+    def find_valid_reset(conn: sqlite3.Connection, email: str, code: str) -> tuple | None:
+        """Geçerli kod ve sıfırlanabilir kullanıcıyı birlikte döndürür."""
+        if not re.fullmatch(r"\d{6}", code):
+            return None
+        user = conn.execute(
+            "SELECT * FROM users WHERE email=? AND is_community=0 AND is_admin=0 AND is_system=0",
+            (email,),
+        ).fetchone()
+        if not user:
+            return None
+        token_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        row = conn.execute(
+            "SELECT * FROM password_resets WHERE token_hash=? AND user_id=? "
+            "AND used=0 AND expires_at>?",
+            (token_hash, user["id"], int(now())),
+        ).fetchone()
+        if not row:
+            return None
+        return user, row
+
+    def verify_reset_code(self, body: dict) -> None:
+        email = str(body.get("email", "")).strip().lower()
+        code = re.sub(r"\D", "", str(body.get("code", "")))
+        invalid = {"error": "Doğrulama kodu geçersiz veya süresi dolmuş"}
+        if not email or len(code) != 6:
+            return self.send_json(invalid, 400)
+        conn = connect()
+        try:
+            if not self.find_valid_reset(conn, email, code):
+                return self.send_json(invalid, 400)
+            return self.send_json({"ok": True, "message": "Doğrulama kodu doğrulandı."})
         finally:
             conn.close()
 
     def reset_password(self, body: dict) -> None:
-        token = str(body.get("token", "")).strip()
+        email = str(body.get("email", "")).strip().lower()
+        code = re.sub(r"\D", "", str(body.get("code", "")))
         password = str(body.get("password", ""))
-        if not token:
-            return self.send_json({"error": "Sıfırlama bağlantısı geçersiz"}, 400)
         if len(password) < 8:
             return self.send_json({"error": "Yeni şifre en az 8 karakter olmalı"}, 400)
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        invalid = {"error": "Doğrulama kodu geçersiz veya süresi dolmuş"}
+        if not email or len(code) != 6:
+            return self.send_json(invalid, 400)
         conn = connect()
         try:
-            row = conn.execute(
-                "SELECT * FROM password_resets WHERE token_hash=? AND used=0 AND expires_at>?",
-                (token_hash, int(now())),
-            ).fetchone()
-            if not row:
-                return self.send_json({"error": "Sıfırlama bağlantısı geçersiz veya süresi dolmuş"}, 400)
-            user = conn.execute("SELECT * FROM users WHERE id=?", (row["user_id"],)).fetchone()
-            if not user:
-                return self.send_json({"error": "Kullanıcı bulunamadı"}, 400)
-            if user["is_admin"] or (user["is_system"] if "is_system" in user.keys() else 0):
-                return self.send_json({"error": "Bu hesabın şifresi sıfırlanamaz"}, 403)
+            found = self.find_valid_reset(conn, email, code)
+            if not found:
+                return self.send_json(invalid, 400)
+            user, row = found
             salt, digest = hash_password(password)
             conn.execute("UPDATE users SET salt=?, password_hash=? WHERE id=?", (salt, digest, user["id"]))
-            conn.execute("UPDATE password_resets SET used=1 WHERE token_hash=?", (token_hash,))
+            conn.execute("UPDATE password_resets SET used=1 WHERE token_hash=?", (row["token_hash"],))
             conn.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],))
             conn.commit()
             return self.send_json({

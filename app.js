@@ -1076,8 +1076,6 @@ async function boot() {
     showAuth(false);
     toast(error.message);
   }
-  const resetToken = new URLSearchParams(location.search).get('reset');
-  if (resetToken) openResetStage(resetToken);
 }
 
 /* ---------------- Akış ---------------- */
@@ -3679,16 +3677,6 @@ $('#register-form').addEventListener('submit', async (e) => {
   } catch (error) { showAuthError('register', error.message); }
 });
 
-$('#resend-verification-link')?.addEventListener('click', async () => {
-  const email = $('#login-email').value.trim();
-  if (!email) { showAuthError('login', t('Doğrulama için e-posta adresini gir')); return; }
-  try {
-    const result = await api('/api/resend-verification', { method: 'POST', body: { email } });
-    $('#auth-error').hidden = true;
-    toast(result.message || t('Doğrulama bağlantısı yeniden gönderildi.'));
-  } catch (error) { showAuthError('login', error.message); }
-});
-
 async function logout() {
   try { await api('/api/logout', { method: 'POST', body: {} }); } catch { /* yoksay */ }
   state.data = null;
@@ -3711,25 +3699,37 @@ $('#top-logout-btn').addEventListener('click', logout);
 /* ---------------- Şifremi unuttum / sıfırlama ---------------- */
 
 const passwordModal = $('#password-modal');
-let activeResetToken = null;
+let resetState = { email: '', code: '' };
+
+function setPasswordStage(stage) {
+  $('#forgot-stage').hidden = stage !== 'forgot';
+  $('#code-stage').hidden = stage !== 'code';
+  $('#reset-stage').hidden = stage !== 'reset';
+}
 
 function openForgotStage() {
-  activeResetToken = null;
-  $('#forgot-stage').hidden = false;
-  $('#reset-stage').hidden = true;
+  resetState = { email: $('#login-email')?.value.trim() || '', code: '' };
+  setPasswordStage('forgot');
   $('#password-modal-title').textContent = t('Şifremi unuttum');
-  $('#password-modal-desc').textContent = t('E-posta adresine şifre sıfırlama bağlantısı göndereceğiz.');
+  $('#password-modal-desc').textContent = t('E-posta adresine şifre sıfırlama doğrulama kodu göndereceğiz.');
   $('#forgot-error').hidden = true;
-  $('#forgot-dev-hint').hidden = true;
-  $('#forgot-email').value = $('#login-email')?.value.trim() || '';
+  $('#forgot-email').value = resetState.email;
   passwordModal.hidden = false;
   $('#forgot-email').focus();
 }
 
-function openResetStage(token) {
-  activeResetToken = token;
-  $('#forgot-stage').hidden = true;
-  $('#reset-stage').hidden = false;
+function openCodeStage() {
+  setPasswordStage('code');
+  $('#password-modal-title').textContent = t('Doğrulama kodu');
+  $('#password-modal-desc').textContent = t('E-posta adresine gönderilen 6 haneli kodu gir.');
+  $('#code-error').hidden = true;
+  $('#reset-code').value = '';
+  passwordModal.hidden = false;
+  $('#reset-code').focus();
+}
+
+function openNewPasswordStage() {
+  setPasswordStage('reset');
   $('#password-modal-title').textContent = t('Yeni şifre belirle');
   $('#password-modal-desc').textContent = t('Yeni şifreni iki kez yazarak onayla.');
   $('#reset-error').hidden = true;
@@ -3741,8 +3741,7 @@ function openResetStage(token) {
 
 function closePasswordModal() {
   passwordModal.hidden = true;
-  activeResetToken = null;
-  if (location.search.includes('reset=')) stripQueryParams(['reset']);
+  resetState = { email: '', code: '' };
 }
 
 function showPasswordError(selector, message) {
@@ -3771,17 +3770,50 @@ $('#forgot-password-link')?.addEventListener('click', openForgotStage);
 $$('[data-close-password-modal]').forEach((el) => el.addEventListener('click', closePasswordModal));
 passwordModal?.addEventListener('click', (e) => { if (e.target === passwordModal) closePasswordModal(); });
 
+$('#reset-code')?.addEventListener('input', (e) => {
+  const clean = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (e.target.value !== clean) e.target.value = clean;
+  $('#code-error').hidden = true;
+});
+
 $('#forgot-submit')?.addEventListener('click', async () => {
   const email = $('#forgot-email').value.trim();
   if (!email) { showPasswordError('#forgot-error', t('E-posta adresini gir')); return; }
   try {
     const result = await api('/api/forgot-password', { method: 'POST', body: { email } });
     $('#forgot-error').hidden = true;
-    const hint = $('#forgot-dev-hint');
-    if (hint) hint.hidden = true;
-    toast(result.message || t('E-posta kayıtlıysa sıfırlama bağlantısı gönderildi.'));
-    closePasswordModal();
-  } catch (error) { showPasswordError('#forgot-error', error.message); }
+    resetState = { email, code: '' };
+    openCodeStage();
+    toast(t(result.message || 'E-posta kayıtlıysa doğrulama kodu gönderildi.'));
+  } catch (error) { showPasswordError('#forgot-error', t(error.message)); }
+});
+
+$('#verify-code-submit')?.addEventListener('click', async () => {
+  const code = $('#reset-code').value.replace(/\D/g, '').slice(0, 6);
+  if (code.length !== 6) { showPasswordError('#code-error', t('Doğrulama kodunu gir')); return; }
+  try {
+    const result = await api('/api/verify-reset-code', {
+      method: 'POST', body: { email: resetState.email, code }
+    });
+    $('#code-error').hidden = true;
+    resetState.code = code;
+    openNewPasswordStage();
+    toast(t(result.message));
+  } catch (error) { showPasswordError('#code-error', t(error.message)); }
+});
+
+$('#resend-code-link')?.addEventListener('click', async () => {
+  if (!resetState.email) { showPasswordError('#code-error', t('E-posta adresini gir')); return; }
+  try {
+    const result = await api('/api/forgot-password', {
+      method: 'POST', body: { email: resetState.email }
+    });
+    $('#code-error').hidden = true;
+    resetState.code = '';
+    $('#reset-code').value = '';
+    $('#reset-code').focus();
+    toast(t(result.message || 'E-posta kayıtlıysa doğrulama kodu gönderildi.'));
+  } catch (error) { showPasswordError('#code-error', t(error.message)); }
 });
 
 $('#reset-submit')?.addEventListener('click', async () => {
@@ -3789,18 +3821,21 @@ $('#reset-submit')?.addEventListener('click', async () => {
   const confirm = $('#reset-confirm').value;
   if (password.length < 8) { showPasswordError('#reset-error', t('Yeni şifre en az 8 karakter olmalı')); return; }
   if (password !== confirm) { showPasswordError('#reset-error', t('Şifreler eşleşmiyor')); return; }
-  if (!activeResetToken) { showPasswordError('#reset-error', t('Sıfırlama bağlantısı geçersiz')); return; }
+  if (!resetState.email || !resetState.code) {
+    showPasswordError('#reset-error', t('Doğrulama kodu geçersiz veya süresi dolmuş'));
+    return;
+  }
   try {
     const result = await api('/api/reset-password', {
-      method: 'POST', body: { token: activeResetToken, password }
+      method: 'POST', body: { email: resetState.email, code: resetState.code, password }
     });
     closePasswordModal();
     showAuth(true);
     authTab('login');
     $('#login-email').value = '';
     $('#login-password').value = '';
-    toast(result.message);
-  } catch (error) { showPasswordError('#reset-error', error.message); }
+    toast(t(result.message));
+  } catch (error) { showPasswordError('#reset-error', t(error.message)); }
 });
 
 $('.side-user')?.addEventListener('keydown', (e) => {
@@ -5664,11 +5699,11 @@ const PRIVACY_SECTIONS = [
   },
   {
     title: 'Paylaşım ve üçüncü taraflar',
-    body: 'Reklam ağı, analitik veya harici yazı tipi/ikon kullanılmaz; fontlar ve ikonlar uygulamayla birlikte sunulur. Oturumun yalnızca bu sunucunun HttpOnly çerezinde tutulur. İçerikler bu uygulamanın sunucusunda tutulur; katalogda bağlantısı bulunan kitap kapakları yalnızca sunucu tarafından Open Library / Archive.org’dan alınıp uygulama üzerinden gösterilir, tarayıcın bu sitelere doğrudan bağlanmaz. Üretim modunda e-posta doğrulama ve şifre sıfırlama bağlantıları SMTP sağlayıcısı aracılığıyla gönderilir. Halkalara açık paylaşımlar diğer üyeler tarafından okunabilir.'
+    body: 'Reklam ağı, analitik veya harici yazı tipi/ikon kullanılmaz; fontlar ve ikonlar uygulamayla birlikte sunulur. Oturumun yalnızca bu sunucunun HttpOnly çerezinde tutulur. İçerikler bu uygulamanın sunucusunda tutulur; katalogda bağlantısı bulunan kitap kapakları yalnızca sunucu tarafından Open Library / Archive.org’dan alınıp uygulama üzerinden gösterilir, tarayıcın bu sitelere doğrudan bağlanmaz. Üretim modunda e-posta doğrulama bağlantıları ve şifre sıfırlama kodları SMTP sağlayıcısı aracılığıyla gönderilir. Halkalara açık paylaşımlar diğer üyeler tarafından okunabilir.'
   },
   {
     title: 'Saklama süreleri',
-    body: 'Oturumlar 30 gün, şifre sıfırlama ve e-posta doğrulama bağlantıları 1 saat geçerlidir. Süresi dolan oturum ve bağlantılar açılışta ve bakım sırasında temizlenir. Akışa sığmayan en eski paylaşımlar akıştan çıkar, silinmez; silme kaydı 90 gün tutulur. Yedekler günlük alınır ve son 7 gün saklanır; hesabını sildikten sonra verilerin yedeklerden en fazla 7 gün içinde kaldırılır. Paylaşımların, yorumların, rafların ve mesajların hesabını silene kadar kalır; hesap silme işlemiyle kaldırılır.'
+    body: 'Oturumlar 30 gün, e-posta doğrulama bağlantıları ve şifre sıfırlama kodları 1 saat geçerlidir. Süresi dolan oturumlar, kodlar ve bağlantılar açılışta ve bakım sırasında temizlenir. Akışa sığmayan en eski paylaşımlar akıştan çıkar, silinmez; silme kaydı 90 gün tutulur. Yedekler günlük alınır ve son 7 gün saklanır; hesabını sildikten sonra verilerin yedeklerden en fazla 7 gün içinde kaldırılır. Paylaşımların, yorumların, rafların ve mesajların hesabını silene kadar kalır; hesap silme işlemiyle kaldırılır.'
   },
   {
     title: 'Hakların',

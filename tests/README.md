@@ -25,10 +25,11 @@ Testler **canlı veritabanını veya canlı sunucuyu kullanmaz**:
 - Kopyalanan `server.py` dosyasındaki `PORT` değeri boş (rastgele) bir yerel
   porta değiştirilir; 8765 asla kullanılmaz. `DB_PATH` sunucu dosyasının
   bulunduğu dizine göreli olduğundan sunucu kopyalanan DB'yi kullanır.
-- SMTP ortam değişkenleri kaldırılır; şifre sıfırlama bağlantısı geçici
-  dizindeki `password_reset_outbox.txt` dosyasına yazılır.
-  `ILIMHALKASI_DEV_RESET_LINK=1` ayarlanır; böylece normal kullanıcıya
-  `dev_link` dönülürken yönetici hesabına dönülmemesi gerçekten test edilir.
+- SMTP ortam değişkenleri kaldırılır; şifre sıfırlama kodu geçici dizindeki
+  `password_reset_outbox.txt` dosyasına yazılır. Kod yalnızca bu sunucu
+  tarafındaki dosyada tutulur; hiçbir API yanıtında döndürülmez. Testler
+  outbox'tan okunan gerçek kodla doğrulama, yeniden gönderme, süre dolumu ve
+  şifre güncelleme akışını uçtan uca sınar.
 - Sunucu `subprocess.Popen` ile başlatılır, hazır olana kadar kısa süre
   beklenir ve testler bitince `terminate()` edilir; geçici dizin silinir.
 
@@ -43,6 +44,6 @@ yanıtlarını ve durum kodlarını doğrular; değişken sayılara bağlı iddi
 - Raf (geçerli / hatalı sayfa), liste (oluşturma, tekrar, kitap ekleme)
 - Paylaşım, yakın zamandaki akış, beğeni ve yorum uç noktaları
 - Geçersiz hedefler için temiz JSON 404 (bağlantı kopması değil)
-- Yönetici hesabı için şifre sıfırlama bağlantısı üretilmemesi
+- Yönetici hesabı için şifre sıfırlama kodu üretilmemesi
 - Yönetici uç noktalarının normal kullanıcı tarafından reddedilmesi
 - Takip, `@anma`, halka paylaşımı ve küçük sohbet mesajı bildirimlerinin bootstrap ve `/api/notifications` içinde görünmesi

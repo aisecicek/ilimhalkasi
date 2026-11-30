@@ -1338,7 +1338,6 @@
         </label>
         <div class="auth-links">
           <button class="auth-forgot" type="button" id="forgot-password-link">Şifremi unuttum</button>
-          <button class="auth-forgot" type="button" id="resend-verification-link" data-i18n="Doğrulama bağlantısını yeniden gönder">Doğrulama bağlantısını yeniden gönder</button>
         </div>
         <p class="auth-error" id="auth-error" hidden></p>
         <button class="btn btn-gold btn-block" type="submit" data-i18n="Giriş yap">Giriş yap</button>
@@ -1365,14 +1364,24 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title">
       <button class="modal-close" type="button" data-close-password-modal aria-label="Kapat">×</button>
       <h2 id="password-modal-title">Şifremi unuttum</h2>
-      <p class="modal-desc" id="password-modal-desc">E-posta adresine şifre sıfırlama bağlantısı göndereceğiz.</p>
+      <p class="modal-desc" id="password-modal-desc">E-posta adresine şifre sıfırlama doğrulama kodu göndereceğiz.</p>
       <div id="forgot-stage">
         <label class="field"><span>E-posta</span><input id="forgot-email" type="email" placeholder="ornek@eposta.com" autocomplete="email" /></label>
         <p class="auth-error" id="forgot-error" hidden></p>
-        <p class="reset-hint" id="forgot-dev-hint" hidden></p>
         <div class="modal-actions">
           <button class="btn btn-ghost" type="button" data-close-password-modal>Vazgeç</button>
-          <button class="btn btn-gold" type="button" id="forgot-submit">Bağlantı gönder</button>
+          <button class="btn btn-gold" type="button" id="forgot-submit">Doğrulama kodu gönder</button>
+        </div>
+      </div>
+      <div id="code-stage" hidden>
+        <label class="field"><span>Doğrulama kodu</span><input id="reset-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 haneli kod" /></label>
+        <p class="auth-error" id="code-error" hidden></p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-close-password-modal>Vazgeç</button>
+          <button class="btn btn-gold" type="button" id="verify-code-submit">Kodu doğrula</button>
+        </div>
+        <div class="code-resend">
+          <button class="auth-forgot" type="button" id="resend-code-link">Doğrulama kodunu tekrar gönder</button>
         </div>
       </div>
       <div id="reset-stage" hidden>
