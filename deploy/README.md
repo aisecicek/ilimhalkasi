@@ -138,6 +138,11 @@ sonraki aşamada `assembleRelease` + upload key ile imzalama eklenir.
 
 ## 5. Play Store öncesi kontrol listesi
 
+Uygulama ikonu sadeleştirildi: alttaki hilal kaldırıldı; altın kemer ve açık kitap
+66dp güvenli daire içinde merkezli ve biraz büyütülmüş durumda. Adaptive icon
+`drawable/ic_launcher_foreground.xml`, mağaza PNG’leri `deploy/icons/` içinde.
+PNG’leri yeniden üretmek için `deploy/icons/render_icon.ps1` dosyasını çalıştırın.
+
 - [ ] Gerçek HTTPS domain ve geçerli SSL sertifikası
 - [ ] `ILIMHALKASI_PRODUCTION=1` ile zorunlu ortam değişkenleri dolu
 - [ ] DB ve yedekler OneDrive dışında, yedekler ayrı cihazda da tutuluyor
@@ -148,6 +153,6 @@ sonraki aşamada `assembleRelease` + upload key ile imzalama eklenir.
 - [ ] `APP_URL` GitHub variable olarak tanımlı
 - [ ] Privacy policy URL'i ve uygulama içi erişim
 - [ ] Release imzalama (`signingConfig`) ve upload key
-- [ ] 192/512 px PNG launcher ikonları (şu an vektör adaptive icon kullanılıyor)
+- [x] 192/512 px PNG launcher ikonları (`deploy/icons/app-icon-192.png`, `app-icon-512.png`)
 - [ ] FCM ile gerçek push bildirimleri
 - [ ] Store listing metinleri ve ekran görüntüleri
