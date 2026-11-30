@@ -1217,7 +1217,8 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Giriş ekranı z-index:200 olduğundan şifre sıfırlama modalı onun üstünde kalmalı. */
+  z-index: 250;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1304,7 +1305,7 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
   position: fixed;
   bottom: 24px;
   left: 50%;
-  z-index: 80;
+  z-index: 300;
   padding: 11px 18px;
   border: 1px solid var(--gold);
   border-radius: 30px;
