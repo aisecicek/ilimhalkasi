@@ -24,6 +24,8 @@ function Draw-Icon([int]$size, [string]$output) {
     $goldSoft = [System.Drawing.Color]::FromArgb(180, 0xC6, 0x9C, 0x3A)
     $cream = [System.Drawing.Color]::FromArgb(0xFA, 0xF7, 0xF0)
     $pageEdge = [System.Drawing.Color]::FromArgb(0xC8, 0xBF, 0xA8)
+    $hall = [System.Drawing.Color]::FromArgb(0xEA, 0xE2, 0xD0)
+    $dome = [System.Drawing.Color]::FromArgb(0x2E, 0x7D, 0x57)
 
     # Zemin
     $graphics.Clear($green)
@@ -54,47 +56,81 @@ function Draw-Icon([int]$size, [string]$output) {
     $archPen.Dispose()
     $arch.Dispose()
 
-    # Açık kitap - sol sayfa
-    $left = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $left.AddBezier((New-PointF 120 156), (New-PointF 104 144), (New-PointF 84 140), (New-PointF 66 142))
-    $left.AddLine((New-PointF 66 142), (New-PointF 70 176))
-    $left.AddBezier((New-PointF 70 176), (New-PointF 88 174), (New-PointF 106 178), (New-PointF 120 188))
-    $left.CloseFigure()
+    # Açık kitap (taban)
     $pageBrush = [System.Drawing.SolidBrush]::new($cream)
-    $edgePen = [System.Drawing.Pen]::new($pageEdge, 1.4)
+    $edgePen = [System.Drawing.Pen]::new($pageEdge, 1.2)
+    $left = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $left.AddBezier((New-PointF 120 166), (New-PointF 108 158), (New-PointF 92 156), (New-PointF 76 158))
+    $left.AddLine((New-PointF 76 158), (New-PointF 80 176))
+    $left.AddBezier((New-PointF 80 176), (New-PointF 94 174), (New-PointF 108 176), (New-PointF 120 182))
+    $left.CloseFigure()
+    $right = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $right.AddBezier((New-PointF 120 166), (New-PointF 132 158), (New-PointF 148 156), (New-PointF 164 158))
+    $right.AddLine((New-PointF 164 158), (New-PointF 160 176))
+    $right.AddBezier((New-PointF 160 176), (New-PointF 146 174), (New-PointF 132 176), (New-PointF 120 182))
+    $right.CloseFigure()
     $graphics.FillPath($pageBrush, $left)
     $graphics.DrawPath($edgePen, $left)
-    $left.Dispose()
-
-    # Açık kitap - sağ sayfa
-    $right = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $right.AddBezier((New-PointF 120 156), (New-PointF 136 144), (New-PointF 156 140), (New-PointF 174 142))
-    $right.AddLine((New-PointF 174 142), (New-PointF 170 176))
-    $right.AddBezier((New-PointF 170 176), (New-PointF 152 174), (New-PointF 134 178), (New-PointF 120 188))
-    $right.CloseFigure()
     $graphics.FillPath($pageBrush, $right)
     $graphics.DrawPath($edgePen, $right)
+    $left.Dispose()
     $right.Dispose()
     $pageBrush.Dispose()
     $edgePen.Dispose()
-
-    # Sırt ve sayfa kıvrımları
-    $spinePen = [System.Drawing.Pen]::new($gold, 2.4)
+    $spinePen = [System.Drawing.Pen]::new($gold, 2)
     $spinePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
     $spinePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $graphics.DrawLine($spinePen, (New-PointF 120 156), (New-PointF 120 188))
+    $graphics.DrawLine($spinePen, (New-PointF 120 166), (New-PointF 120 182))
     $spinePen.Dispose()
 
-    $softPen = [System.Drawing.Pen]::new($goldSoft, 1.2)
-    $leftLine = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $leftLine.AddBezier((New-PointF 78 150), (New-PointF 92 151), (New-PointF 104 155), (New-PointF 114 161))
-    $rightLine = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $rightLine.AddBezier((New-PointF 162 150), (New-PointF 148 151), (New-PointF 136 155), (New-PointF 126 161))
-    $graphics.DrawPath($softPen, $leftLine)
-    $graphics.DrawPath($softPen, $rightLine)
-    $softPen.Dispose()
-    $leftLine.Dispose()
-    $rightLine.Dispose()
+    # Mescid-i Nebevi: minareler, salon, yeşil kubbe
+    $hallBrush = [System.Drawing.SolidBrush]::new($hall)
+    $goldPen = [System.Drawing.Pen]::new($gold, 1.2)
+    $goldBrush = [System.Drawing.SolidBrush]::new($gold)
+    $domeBrush = [System.Drawing.SolidBrush]::new($dome)
+    $domePen = [System.Drawing.Pen]::new($gold, 1.6)
+
+    foreach ($x in @(76, 156)) {
+        $shaft = [System.Drawing.RectangleF]::new([single]$x, 112, 8, 46)
+        $graphics.FillRectangle($hallBrush, $shaft)
+        $graphics.DrawRectangle($goldPen, [int]$x, 112, 8, 46)
+        $cap = [System.Drawing.Drawing2D.GraphicsPath]::new()
+        $cap.AddLine((New-PointF $x 112), (New-PointF ($x + 4) 102))
+        $cap.AddLine((New-PointF ($x + 4) 102), (New-PointF ($x + 8) 112))
+        $cap.CloseFigure()
+        $graphics.FillPath($hallBrush, $cap)
+        $graphics.DrawPath($goldPen, $cap)
+        $cap.Dispose()
+        $graphics.FillRectangle($goldBrush, [single]($x - 1), 124, 10, 2)
+        $graphics.FillRectangle($goldBrush, [single]($x - 1), 138, 10, 2)
+    }
+
+    $hallRect = [System.Drawing.RectangleF]::new(88, 134, 64, 24)
+    $graphics.FillRectangle($hallBrush, $hallRect)
+    $graphics.DrawRectangle($goldPen, 88, 134, 64, 24)
+    foreach ($wx in @(99, 117, 135)) {
+        $graphics.FillRectangle($goldBrush, [single]$wx, 140, 3, 8)
+    }
+
+    $domePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $domePath.AddArc([System.Drawing.RectangleF]::new(98, 112, 44, 44), 180, 180)
+    $domePath.CloseFigure()
+    $graphics.FillPath($domeBrush, $domePath)
+    $graphics.DrawPath($domePen, $domePath)
+    $domePath.Dispose()
+
+    $finialPen = [System.Drawing.Pen]::new($gold, 2)
+    $finialPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $finialPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $graphics.DrawLine($finialPen, (New-PointF 120 112), (New-PointF 120 104))
+    $finialPen.Dispose()
+    $graphics.FillEllipse($goldBrush, 118, 101, 4, 4)
+
+    $hallBrush.Dispose()
+    $goldPen.Dispose()
+    $goldBrush.Dispose()
+    $domeBrush.Dispose()
+    $domePen.Dispose()
 
     $graphics.Dispose()
     $bitmap.Save($output, [System.Drawing.Imaging.ImageFormat]::Png)
