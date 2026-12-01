@@ -30,6 +30,10 @@ hafif `index.html` isteğiyle yapılır, ağır `/api/bootstrap` çağrısı kul
 
 Kısayol: `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\İlim Halkası Server.vbs`
 
+Aynı açılış akışı `deploy/backup-db.ps1` ile yedek alır ve `C:\ProgramData\IlimHalkasi\backups-local`
+klasörüne ikinci kopyayı koyar; 7 günden eski yedekleri temizler. Bu ikinci **klasordur**, ikinci
+cihaz değildir; gerçek cihaz yedeği için USB/NAS yolunu ayrıca tanımlamak gerekir.
+
 Yönetici yetkisi olmadan kurulduğu için **oturum açıldıktan sonra** çalışır. Oturum öncesi
 başlatma gerekirse yönetici PowerShell'de Task Scheduler görevi ayrıca oluşturulmalı.
 

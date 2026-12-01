@@ -5,6 +5,15 @@ $project = Split-Path -Parent $PSScriptRoot
 $python = 'C:\Users\LENOVO\AppData\Local\Python\pythoncore-3.14-64\python.exe'
 $server = Join-Path $project 'server.py'
 $url = 'http://127.0.0.1:8765/index.html'
+$backupScript = Join-Path $PSScriptRoot 'backup-db.ps1'
+
+if (Test-Path $backupScript) {
+  try {
+    & $backupScript | Out-Null
+  } catch {
+    Write-Warning "Yedek alinamadi: $($_.Exception.Message)"
+  }
+}
 
 function Test-Server {
   try {
