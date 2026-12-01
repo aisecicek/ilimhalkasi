@@ -20,7 +20,7 @@ if ($existing) {
 
 $matching = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
 if ($matching -and $matching.Enabled) {
-  Write-Host 'HAZIR: Telefon ayni Wi-Fi''deyken http://192.168.0.101:8765 adresine erisebilir.'
+  Write-Host 'HAZIR: Telefon ayni Wi-Fi''deyken http://192.168.0.105:8765 adresine erisebilir.'
 } else {
   Write-Host 'Kural eklenemedi. Yonetici PowerShell''de komutu elle calistir.'
 }
