@@ -23,6 +23,16 @@ Domain almadan da telefonunda çalışan bir APK yapabiliriz. Tek şart: **telef
 > Bu adres sadece ev Wi-Fi'sinde çalışır; dışarıdan/Play Store için HTTPS domain gerekir (aşağıdaki bölüm).
 > Şu an `network_security_config.xml` LAN HTTP'sine izin veriyor; HTTPS yayına geçince tekrar kapatılmalı.
 
+### Otomatik başlatma (şu anki ev kurulumu)
+
+`deploy/start-server.ps1` sunucuyu başlatır; zaten ayakta ise ikinci süreç açmaz. Sağlık kontrolü
+hafif `index.html` isteğiyle yapılır, ağır `/api/bootstrap` çağrısı kullanılmaz.
+
+Kısayol: `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\İlim Halkası Server.vbs`
+
+Yönetici yetkisi olmadan kurulduğu için **oturum açıldıktan sonra** çalışır. Oturum öncesi
+başlatma gerekirse yönetici PowerShell'de Task Scheduler görevi ayrıca oluşturulmalı.
+
 ## 1. HTTPS sunucu (domain aldığında)
 
 Sunucu kendi başına HTTP çalışır (port 8765). Herkese açık erişim için önüne Caddy
