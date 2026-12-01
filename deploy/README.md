@@ -91,6 +91,11 @@ yer tutucular doğrudan kabul edilmez; hepsi gerçek değerlerle değiştirilmel
 | `ILIMHALKASI_RATE_LIMIT` | Varsayılan `1`; giriş/kayıt/sıfırlama uçlarını sınırlar |
 | `HOST` | Ters proxy arkasında `127.0.0.1` önerilir |
 
+Gmail kullanılacaksa `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_TLS=1`
+ve normal hesap şifresi yerine Google üretimi **16 haneli uygulama şifresi** kullanılır.
+Bu şifre yalnızca sunucunun doğrulama/sıfırlama e-postası göndermesi içindir; Google Play
+Console girişinde kullanılmaz (orada normal Google hesabı + 2FA gerekir).
+
 Şifreler `/etc/ilimhalkasi.env` içinde `0600` yetkiyle tutulur; repo'ya yazılmaz. Başlangıç için
 `deploy/ilimhalkasi.env.example` dosyasını örnek alın. İlk HTTPS doğrulamasından sonra
 Caddy `Strict-Transport-Security` başlığını da ekler (mevcut `Caddyfile` örneğinde hazır).
