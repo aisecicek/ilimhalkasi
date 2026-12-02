@@ -16,6 +16,7 @@ Demo hesap, sahte sayaç veya kurgu içerik kullanılmaz.
 | `listing-tr.md` | — | Türkçe mağaza metni |
 | `listing-en.md` | — | İngilizce mağaza metni |
 | `data-safety.md` | — | Data safety formu cevap taslağı |
+| `app-content.md` | — | App content / content rating / hedef kitle cevapları |
 
 Play en az 2, en fazla 8 telefon ekran görüntüsü kabul eder; oran 16:9 ile 9:16
 arasında olmalıdır. Buradaki görüntüler tam 9:16'dır.
