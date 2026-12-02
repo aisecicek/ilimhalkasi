@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      release_url:
+        description: 'Sadece test için HTTPS URL (boşsa APP_URL kullanılır)'
+        required: false
+        default: ''
+        type: string
   push:
     branches: [main, master]
     tags: ['v*']
@@ -113,7 +118,7 @@ jobs:
 
       - name: Inject HTTPS server URL
         env:
-          APP_URL: ${{ vars.APP_URL }}
+          APP_URL: ${{ github.event.inputs.release_url || vars.APP_URL }}
           STRICT_URL: '1'
         run: |
           python3 - <<'PY'
