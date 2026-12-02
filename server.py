@@ -530,7 +530,7 @@ CURRICULA = [
     {
         "key": "c1", "title": "Temel Akaide Giriş Müfredatı", "guide": "İlim Halkası", "guide_slug": "ilim-halkasi-akaid",
         "guideTitle": "Kürasyon · Kelam ve İtikad", "avatar": "olive",
-        "meta": "3 ay · 6 eser · 214 takipçi",
+        "duration": "3 ay",
         "desc": "İman esaslarını kaynağından ve sırayla öğrenmek isteyenler için yapılandırılmış bir yol.",
         "steps": ["Tezveren (giriş bölümleri)", "İlcamü’l-Avam",
                   "Sahih-i Buhari — İman Kitabı", "Şerhu’l-Akide"],
@@ -538,7 +538,7 @@ CURRICULA = [
     {
         "key": "c2", "title": "Siyer Okumalarına Başlangıç: 5 Temel Eser", "guide": "İlim Halkası", "guide_slug": "ilim-halkasi-siyer",
         "guideTitle": "Kürasyon · Siyer ve Tarih", "avatar": "copper",
-        "meta": "2 ay · 5 eser · 389 takipçi",
+        "duration": "2 ay",
         "desc": "Siyer-i Nebi’ye farklı açılardan yaklaşan, kronolojik ilerleyen bir okuma rotası.",
         "steps": ["Siyer-i Nebi (muhtasar)", "El-Bidaye ve’n-Nihaye (seçmeler)",
                   "İslam Peygamberi", "İnsanü’l-Ayn"],
@@ -546,7 +546,7 @@ CURRICULA = [
     {
         "key": "c3", "title": "Klasik Eserler", "guide": "İlim Halkası", "guide_slug": "ilim-halkasi",
         "guideTitle": "Kürasyon · Klasik Eserler", "avatar": "olive",
-        "meta": "3 ay · 5 eser · 214 takipçi",
+        "duration": "3 ay",
         "desc": "Dünya edebiyatının en çok okunan beş eseri; dostluk, umut, adalet ve insanın iç dünyası üzerine.",
         "steps": ["Fareler ve İnsanlar", "Hayvan Çiftliği",
                   "Şeker Portakalı (José Mauro de Vasconcelos)", "Satranç (Stefan Zweig)",
@@ -634,10 +634,19 @@ def curriculum_with_progress(conn: sqlite3.Connection, user_id: int, curriculum:
     total = len(steps)
     completed = sum(1 for step in steps if step["status"] == "finished")
     average = round(sum(step["pct"] for step in steps) / total) if total else 0
+    # Takipçi sayısı sabit değil; gerçek takip kayıtlarından hesaplanır.
+    followers = conn.execute(
+        "SELECT COUNT(*) FROM curriculum_follows WHERE c_key=?", (curriculum["key"],)
+    ).fetchone()[0]
+    meta_parts = [part for part in (curriculum.get("duration"), f"{total} eser") if part]
+    if followers:
+        meta_parts.append(f"{followers} takipçi")
     return {
         **curriculum,
+        "meta": " · ".join(meta_parts),
         "steps": steps,
         "followed": followed,
+        "followers": followers,
         "progress": {"completed": completed, "total": total, "pct": average},
     }
 

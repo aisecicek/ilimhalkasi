@@ -13,6 +13,7 @@ Demo hesap, sahte sayaç veya kurgu içerik kullanılmaz.
 | `screenshots/02-kutuphane.png` | 1080×1920 | Telefon ekran görüntüsü |
 | `screenshots/03-kitap.png` | 1080×1920 | Telefon ekran görüntüsü |
 | `screenshots/04-halkalar.png` | 1080×1920 | Telefon ekran görüntüsü |
+| `screenshots/05-oneriler.png` | 1080×1920 | Telefon ekran görüntüsü |
 | `listing-tr.md` | — | Türkçe mağaza metni |
 | `listing-en.md` | — | İngilizce mağaza metni |
 | `data-safety.md` | — | Data safety formu cevap taslağı |
@@ -27,8 +28,10 @@ arasında olmalıdır. Buradaki görüntüler tam 9:16'dır.
   misafir oturumunda gezilebilen ekranlar seçildi.
 - Headless Edge, 540×960 CSS piksel + 2× cihaz ölçeği (1080×1920 piksel),
   mobil kullanıcı aracısı, gizli kaydırma çubuğu.
-- Ekranlar: akış, kütüphane (Tasavvuf / Ahlak kategorisi seçili), bir kitabın
-  gerçek alıntıları (`Nehcü'l-Belâğa`), halkalar.
+- Ekranlar: akıştaki üç gerçek alıntı, kütüphane (Felsefe kategorisi, başlığa
+  göre sıralı), `Suç ve Ceza` sayfasındaki gerçek alıntılar, halkalar ve ana
+  sayfadaki önerilen kitaplar rafı.
+- Takipçi/beğeni gibi sayaçlar yalnızca veritabanındaki gerçek kayıtlardan gelir.
 - Görüntülerde kişisel veri, e-posta veya özel mesaj yok.
 
 Yeniden üretmek için sunucu açıkken aynı adımlar tekrarlanır; ekran görüntüsü
@@ -36,7 +39,8 @@ alma betiği geliştirici makinesinde tutulur, depoya eklenmez.
 
 ## Öne çıkan grafik
 
-`feature-graphic-1024x500.png` uygulamanın kendi markasıyla üretildi: krem
-parşömen zemin, çift altın çerçeve, logo kemeri ve kitap motifi, `El Messiri`
-ile "İlim Halkası", altında "Birlikte ilim yolculuğu" ve tek cümlelik tanıtım.
+`feature-graphic-1024x500.png` uygulamanın kendi markasıyla üretildi: koyu
+zeytin zemin, altın halkalar ve çift çerçeve, logo kemeri ve kitap motifi,
+`El Messiri` ile "İlim Halkası", "Birlikte ilim yolculuğu" ve
+"Kitaplar, alıntılar ve halkalar" satırı; sağ altta Tâhâ 114 atfı.
 Fontlar uygulamadaki yerel WOFF2 dosyalarıdır; harici servis kullanılmaz.
