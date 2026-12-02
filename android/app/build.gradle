@@ -2,14 +2,27 @@ plugins {
     id 'com.android.application'
 }
 
+// Play Store upload imzası. Yerelde android/upload-keystore.properties,
+// CI'da UPLOAD_* ortam değişkenleri kullanılır. Dosya asla repo'ya girmez.
+def uploadPropsFile = rootProject.file('upload-keystore.properties')
+def uploadProps = new Properties()
+if (uploadPropsFile.exists()) {
+    uploadProps.load(new FileInputStream(uploadPropsFile))
+}
+def uploadStoreFile = System.getenv('UPLOAD_STORE_FILE') ?: uploadProps['storeFile']
+def uploadStorePassword = System.getenv('UPLOAD_STORE_PASSWORD') ?: uploadProps['storePassword']
+def uploadKeyAlias = System.getenv('UPLOAD_KEY_ALIAS') ?: uploadProps['keyAlias']
+def uploadKeyPassword = System.getenv('UPLOAD_KEY_PASSWORD') ?: uploadProps['keyPassword']
+def hasReleaseSigning = uploadStoreFile && uploadStorePassword && uploadKeyAlias && uploadKeyPassword
+
 android {
     namespace 'com.ilimhalkasi.app'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.ilimhalkasi.app'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         // Her GitHub derlemesinde sürüm numarası artsın; telefona üstüne kurulabilsin.
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
         versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '1'}"
@@ -25,6 +38,15 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(uploadStoreFile)
+                storeType 'PKCS12'
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -36,6 +58,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) signingConfig signingConfigs.release
         }
     }
 

@@ -2195,6 +2195,70 @@ def privacy_notice() -> dict:
     }
 
 
+def privacy_html() -> str:
+    """Play Store ve tarayıcı için giriş gerektirmeyen gizlilik sayfası."""
+    notice = privacy_notice()
+    controller = html.escape(str(notice["controller"]))
+    contact = html.escape(str(notice["contact"]))
+    retention = notice["retention"]
+    return f"""<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İlim Halkası — Gizlilik ve KVKK Aydınlatma Metni</title>
+<style>
+body {{ margin: 0; background: #f6f3ea; color: #263229; font: 16px/1.7 Georgia, serif; }}
+main {{ max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }}
+h1 {{ font-size: 28px; line-height: 1.25; margin: 0 0 8px; }}
+h2 {{ font-size: 19px; margin: 28px 0 8px; }}
+p, li {{ margin: 8px 0; }}
+.meta {{ background: #fff; border: 1px solid #d8d0bd; border-radius: 12px; padding: 14px 16px; }}
+.meta p {{ margin: 4px 0; }}
+.small {{ color: #5d665e; font-size: 14px; }}
+a {{ color: #1f5c45; }}
+</style>
+</head>
+<body>
+<main>
+<h1>Gizlilik ve KVKK Aydınlatma Metni</h1>
+<p class="small">İlim Halkası uygulaması ve web sitesi için geçerlidir.</p>
+<div class="meta">
+<p><strong>Veri sorumlusu:</strong> {controller}</p>
+<p><strong>Başvuru adresi:</strong> <a href="mailto:{contact}">{contact}</a></p>
+</div>
+
+<h2>1. İşlenen veriler</h2>
+<ul>
+<li><strong>Hesap bilgileri:</strong> ad, e-posta adresi, kullanıcı adı ve şifrenin geri döndürülemez özeti.</li>
+<li><strong>Profil ve topluluk içeriği:</strong> biyografi, profil fotoğrafı, alıntı ve incelemeler, yorumlar, beğeniler, kaydedilenler, kitap rafları, listeler, halka üyelikleri, meclis ve özel mesajlar.</li>
+<li><strong>Teknik veriler:</strong> oturum çerezi, güvenlik token’ı, dil/tema/yazı boyutu gibi cihaz tercihleri ve hizmetin çalışması için gereken sunucu kayıtları.</li>
+<li><strong>Kitap kapakları:</strong> kapak görselleri tarayıcıya doğrudan üçüncü taraf adresinden değil, İlim Halkası sunucusu üzerinden iletilir.</li>
+</ul>
+
+<h2>2. İşleme amaçları</h2>
+<p>Veriler; hesabın oluşturulması ve yönetilmesi, topluluk özelliklerinin sunulması, oturum güvenliği, kötüye kullanımın önlenmesi, hukuki yükümlülüklerin yerine getirilmesi ve kullanıcı taleplerinin yanıtlanması amaçlarıyla işlenir.</p>
+
+<h2>3. Saklama süreleri</h2>
+<ul>
+<li>Oturumlar: {int(retention["sessions_days"])} gün; süresi dolanlar silinir.</li>
+<li>Şifre sıfırlama kodları: {int(retention["reset_code_hours"])} saat; kullanılmış veya süresi dolmuş kayıtlar temizlenir.</li>
+<li>Silinen paylaşımların kimlik kayıtları: {int(retention["deleted_post_tombstone_days"])} gün.</li>
+<li>Yedekler: {int(retention["backup_days"])} gün.</li>
+<li>Hesap ve kullanıcı içeriği: hesap silinene kadar; hesap silme talebinde yasal saklama yükümlülükleri dışında kalan veriler silinir.</li>
+</ul>
+
+<h2>4. Haklarınız</h2>
+<p>KVKK kapsamında verilerinize erişme, düzeltme, silme, işlemeye itiraz etme ve verilerinizi dışa aktarma haklarınız vardır. Uygulamada <strong>Ayarlar → Kişisel verilerim</strong> alanından verilerinizi JSON olarak indirebilir veya hesabınızı silebilirsiniz. Diğer talepleriniz için <a href="mailto:{contact}">{contact}</a> adresine yazabilirsiniz.</p>
+
+<h2>5. Güvenlik ve üçüncü taraflar</h2>
+<p>Oturum çerezi <code>HttpOnly</code> ve <code>SameSite=Lax</code> olarak tutulur; şifreler PBKDF2 ile tuzlanmış olarak saklanır. Uygulamada reklam ağı, üçüncü taraf analiz veya davranış izleme kodu bulunmaz. Yazı tipleri ve arayüz betikleri kendi sunucumuzdan yüklenir.</p>
+<p class="small">Bu metin, uygulamanın gerçek veri akışını açıklar. Yayın öncesinde hukuki gözden geçirme ve gerçek veri sorumlusu bilgilerinin doğrulanması gerekir.</p>
+</main>
+</body>
+</html>"""
+
+
 def csrf_secret(conn: sqlite3.Connection) -> str:
     """Kuruluma özel CSRF sırrı; yalnızca sunucuda tutulur."""
     value = meta_get(conn, "csrf_secret", "")
@@ -3294,6 +3358,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_html(self, markup: str, status: int = 200) -> None:
+        body = markup.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
     def serve_static(self, path: str) -> None:
         item = STATIC_FILES.get(path)
         if not item:
@@ -3394,6 +3468,8 @@ class Handler(BaseHTTPRequestHandler):
         cover_match = re.fullmatch(r"/cover/(\d+)-(S|M|L)\.jpg", path)
         if cover_match:
             return self.serve_cover(int(cover_match.group(1)), cover_match.group(2))
+        if path in ("/privacy", "/privacy.html"):
+            return self.send_html(privacy_html())
         if not path.startswith("/api/"):
             verify = urllib.parse.parse_qs(parsed.query).get("verify", [""])[0].strip()
             if verify:

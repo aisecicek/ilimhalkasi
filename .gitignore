@@ -14,6 +14,10 @@ backups/
 # GitHub Actions çıktıları
 artifacts/
 
+# Play Store upload imzası (asla repo'ya girmez)
+android/app/upload.keystore
+android/upload-keystore.properties
+
 # Editör / işletim sistemi
 .idea/
 .vscode/
