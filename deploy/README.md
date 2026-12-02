@@ -130,7 +130,26 @@ kullanılır — APK o adrese bağlanır. Gerçek HTTPS yayınında `APP_URL` de
 mutlaka `https://` adresiyle tanımlayın.
 
 Debug APK doğrudan kurulabilir (imzası debug anahtarıyledir). Play Store için
-sonraki aşamada `assembleRelease` + upload key ile imzalama eklenir.
+imzalı AAB aynı workflow'un `release` işinde üretilir:
+
+1. **Actions → Build APK / AAB → Run workflow** ekranında `build_release=true`
+   seçin (veya `v*` etiketiyle push edin).
+2. Gerekli secret'lar: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`,
+   `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`.
+3. İş bitince `ilimhalkasi-aab` artifact'inden `app-release.aab` dosyasını indirin
+   ve Play Console → Internal testing ekranına yükleyin.
+
+`release` işi yalnızca `APP_URL` (veya test için `release_url` girişi) `https://`
+ile başlıyorsa çalışır; aksi halde bilerek hata verir.
+
+`targetSdk` 36 (Android 16). Google Play, 31 Ağustos 2026'dan itibaren yeni
+uygulama ve güncellemelerde API 36 zorunluluğu getirdiği için daha düşük değer
+reddedilir.
+
+Upload keystore `android/app/upload.keystore`, parolalar
+`android/upload-keystore.properties` içinde tutulur; ikisi de `.gitignore`
+kapsamındadır. Bu dosyaları kaybederseniz Play Console'daki upload key'i
+sıfırlamanız gerekir — ayrı bir yerde yedekleyin.
 
 ## 3. Telefona kurulum
 
@@ -166,14 +185,20 @@ PNG’leri yeniden üretmek için `deploy/icons/render_icon.ps1` dosyasını ça
 
 - [ ] Gerçek HTTPS domain ve geçerli SSL sertifikası
 - [ ] `ILIMHALKASI_PRODUCTION=1` ile zorunlu ortam değişkenleri dolu
-- [ ] DB ve yedekler OneDrive dışında, yedekler ayrı cihazda da tutuluyor
-- [ ] Gerçek SMTP ile kayıt doğrulama ve şifre sıfırlama uçtan uca test edildi
+- [x] DB ve yedekler OneDrive dışında (`C:\ProgramData\IlimHalkasi`); ikinci cihaz yedeği yok
+- [x] Gerçek SMTP ile kayıt doğrulama ve şifre sıfırlama uçtan uca test edildi
 - [ ] Süreç gözetimi (`systemd`), log toplama ve disk doluluk alarmı
-- [ ] Android cleartext izni kapatılıp APK yeniden derlendi
-- [ ] KVKK aydınlatma metni hukuki gözden geçirildi
-- [ ] `APP_URL` GitHub variable olarak tanımlı
-- [ ] Privacy policy URL'i ve uygulama içi erişim
-- [ ] Release imzalama (`signingConfig`) ve upload key
+- [ ] Android cleartext izni kapatılıp APK yeniden derlendi (HTTPS sonrası)
+- [ ] KVKK aydınlatma metni hukuki gözden geçirildi; gerçek kurum adı ve başvuru e-postası
+- [ ] `APP_URL` GitHub variable olarak `https://` adresiyle tanımlı
+- [x] Gizlilik sayfası: `/privacy` (giriş gerektirmez, `/api/privacy` ile aynı veriyi kullanır)
+- [x] Release imzalama (`signingConfig`) + upload keystore + imzalı AAB derlemesi
+- [x] API 36 (`compileSdk`/`targetSdk`)
 - [x] 192/512 px PNG launcher ikonları (`deploy/icons/app-icon-192.png`, `app-icon-512.png`)
+- [x] 1024×500 feature graphic (`deploy/store/feature-graphic-1024x500.png`)
+- [x] Telefon ekran görüntüleri, 1080×1920 (`deploy/store/screenshots/`)
+- [x] TR/EN store listing metinleri (`deploy/store/listing-tr.md`, `listing-en.md`)
+- [x] Data safety cevap taslağı (`deploy/store/data-safety.md`)
+- [ ] Play Console hesabı ve Internal testing track'i
+- [ ] Content rating anketi ve hedef kitle formu
 - [ ] FCM ile gerçek push bildirimleri
-- [ ] Store listing metinleri ve ekran görüntüleri
