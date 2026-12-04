@@ -413,12 +413,33 @@ class SmokeAPITests(unittest.TestCase):
 
     def test_cover_proxy_returns_an_image(self) -> None:
         request = urllib.request.Request(self.base_url + "/cover/3996717-M.jpg")
-        with urllib.request.urlopen(request, timeout=15) as response:
-            body = response.read()
-            content_type = response.headers.get("Content-Type", "")
-            self.assertEqual(response.status, 200)
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                body = response.read()
+                content_type = response.headers.get("Content-Type", "")
+                status = response.status
+        except urllib.error.HTTPError:
+            # The proxy answer depends on OpenLibrary. When that external
+            # service is unreachable from this machine the proxy correctly
+            # returns 404, so skip instead of failing on a network outage.
+            if not self._openlibrary_cover_service_reachable():
+                self.skipTest("OpenLibrary cover service is unreachable; proxy check skipped")
+            raise
+        self.assertEqual(status, 200)
         self.assertTrue(content_type.startswith("image/"), content_type)
         self.assertTrue(body.startswith(b"\xff\xd8"), "expected JPEG bytes from cover proxy")
+
+    def _openlibrary_cover_service_reachable(self) -> bool:
+        probe = urllib.request.Request(
+            "https://covers.openlibrary.org/b/id/3996717-S.jpg",
+            headers={"User-Agent": "IlimHalkasi/1.0 (cover proxy)"},
+        )
+        try:
+            with urllib.request.urlopen(probe, timeout=6) as response:
+                response.read(1)
+                return response.status == 200
+        except Exception:
+            return False
 
     def test_shelf_accepts_valid_book(self) -> None:
         book_id = self.book_id()
@@ -632,7 +653,7 @@ class SmokeAPITests(unittest.TestCase):
         self.assertIn("bottomNavEl?.addEventListener('click'", app_js)
         self.assertIn("data-i18n-aria=\"Ne paylaşmak istersin?\"", index_html)
         self.assertIn(">Halkalar ve Meclisler<", index_html)
-        self.assertIn("grid-template-columns: 86px minmax(0, 1fr) auto", css)
+        self.assertIn("grid-template-columns: auto minmax(0, 1fr) auto", css)
         self.assertIn(".page-head--tight .head-actions {", css)
 
         self.assertIn('id="notifications-btn"', index_html)
@@ -1728,8 +1749,11 @@ class SmokeAPITests(unittest.TestCase):
             ".profile-hero .follow-counts b {",
             "font-size: 13px !important;",
             ".profile-hero .profile-bio { font-size: 13px !important;",
-            '". . action"',
-            ".profile-hero > #edit-profile-btn { grid-area: action; justify-self: end; margin-top: 0; }",
+            'grid-template-areas: "avatar identity action"',
+            ".profile-hero > #edit-profile-btn { grid-area: action; align-self: start; justify-self: end; margin-top: 0; }",
+            "-webkit-line-clamp: 3;",
+            ".profile-bio[hidden] { display: none; }",
+            '.profile-hero--public > .public-actions { grid-area: actions; }',
         ):
             self.assertIn(marker, css, "missing layout marker: " + marker)
 

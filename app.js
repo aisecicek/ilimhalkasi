@@ -1295,6 +1295,7 @@ function renderIdentity() {
       : `@${user.username}`;
   const bioEl = $('#profile-bio');
   bioEl.textContent = user.bio || '';
+  bioEl.title = user.bio || '';
   bioEl.hidden = !user.bio;
   const stats = data.stats || {};
   $('#follow-counts').innerHTML = `
@@ -5151,6 +5152,7 @@ function renderPublicProfile() {
 
   const bio = $('#public-bio');
   bio.textContent = user.bio || '';
+  bio.title = user.bio || '';
   bio.hidden = !user.bio;
 
   $('#public-follow-counts').innerHTML = `
@@ -5159,7 +5161,9 @@ function renderPublicProfile() {
 
   const followBtn = $('#public-follow-btn');
   followBtn.textContent = user.following ? t('✓ Takip ediliyor') : t('Takip Et');
-  followBtn.className = `btn btn-compact ${user.following ? 'btn-outline' : 'btn-gold'}`;
+  followBtn.className = user.following
+    ? 'btn btn-following btn-compact'
+    : 'btn btn-gold btn-compact';
   const canMessage = !user.blocked && Boolean(user.mutual);
   $('#public-message-btn').disabled = !canMessage;
   $('#public-message-btn').title = user.blocked ? t('Bu kullanıcı engelli')
