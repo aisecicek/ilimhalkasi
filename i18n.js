@@ -1027,6 +1027,7 @@ window.ILIM_I18N = {
     'Destek taleplerime yanıtlar': 'Replies to my support requests',
     'Her kitap ve paylaşım seni bir sonraki seviyeye taşır.': 'Every book and post moves you to the next level.',
     'Seçkiler': 'Collections',
+    'Seçki: {n}': 'Collection: {n}',
     'Keşfet alt bölümlerini aç': 'Expand Discover subcategories',
     'Keşfet alt bölümlerini kapat': 'Collapse Discover subcategories',
     'Tüm seçkiler →': 'All collections →',

@@ -135,24 +135,13 @@
           <div class="global-search-results" id="global-search-results" hidden></div>
         </div>
         <div class="top-actions">
-          <button class="icon-btn" type="button" id="notifications-btn" data-i18n-aria="Duyurular" data-i18n-title="Duyurular" aria-label="Duyurular" title="Duyurular" aria-expanded="false" aria-controls="notifications-panel">
-            <i data-lucide="bell" aria-hidden="true"></i><span data-i18n="Duyurular">Duyurular</span><span class="badge-count" hidden>0</span>
+          <button class="icon-btn" type="button" id="notifications-btn" data-i18n-aria="Bildirimler" data-i18n-title="Bildirimler" aria-label="Bildirimler" title="Bildirimler">
+            <i data-lucide="bell" aria-hidden="true"></i><span data-i18n="Bildirimler">Bildirimler</span><span class="badge-count" hidden>0</span>
           </button>
           <button class="icon-btn" type="button" id="search-open-btn" data-i18n-aria="Ara" data-i18n-title="Ara" aria-label="Ara" title="Ara"><i data-lucide="search" aria-hidden="true"></i><span data-i18n="Ara">Ara</span></button>
           <button class="icon-btn" type="button" data-view="support" data-i18n-aria="Şikayet ve talepler" data-i18n-title="Şikayet ve talepler" aria-label="Şikayet ve talepler" title="Şikayet ve talepler"><i data-lucide="mail" aria-hidden="true"></i><span data-i18n="Şikayet ve talepler">Şikayet ve talepler</span></button>
           <button class="icon-btn top-logout" id="top-logout-btn" type="button" data-member-only data-i18n-aria="Çıkış Yap" data-i18n-title="Çıkış Yap" aria-label="Çıkış Yap" title="Çıkış Yap"><i data-lucide="log-out" aria-hidden="true"></i><span data-i18n="Çıkış Yap">Çıkış Yap</span></button>
           <button class="icon-btn top-guest" id="top-guest-auth-btn" type="button" data-guest-auth-btn hidden data-i18n-aria="Hesap Oluştur" data-i18n-title="Hesap Oluştur" aria-label="Hesap Oluştur" title="Hesap Oluştur"><i data-lucide="user-plus" aria-hidden="true"></i><span data-i18n="Hesap">Hesap</span></button>
-        </div>
-
-        <div class="notifications-panel" id="notifications-panel" hidden>
-          <div class="notifications-head">
-            <strong data-i18n="Duyurular">Duyurular</strong>
-            <button class="icon-btn icon-btn--tiny" type="button" id="notifications-mark-read" data-i18n-title="Duyuruları okundu işaretle" title="Duyuruları okundu işaretle" aria-label="Duyuruları okundu işaretle"><span aria-hidden="true">✓</span><span data-i18n="Okundu">Okundu</span></button>
-          </div>
-          <div class="notifications-list" id="notifications-list"></div>
-          <div class="notifications-foot">
-            <button class="text-btn" type="button" id="notifications-close" data-i18n="Kapat">Kapat</button>
-          </div>
         </div>
 
       </header>
@@ -209,25 +198,6 @@
           <!-- MOBİL: Okumaya devam et kartı (sağ kolon mobilde gizli olduğu için burada) -->
           <div class="mobile-continue" id="home-continue-card" hidden></div>
 
-          <section class="home-books" aria-labelledby="home-books-title">
-            <div class="page-head page-head--small">
-              <div>
-                <h2 id="home-books-title">Önerilenler</h2>
-              </div>
-              <button class="text-btn" type="button" data-view="library">Tüm kitaplar →</button>
-            </div>
-            <div class="home-book-columns">
-              <div class="home-book-group">
-                <h3><i data-lucide="book-open"></i> İslami Kitaplar</h3>
-                <div class="home-book-grid" id="home-islamic-books"></div>
-              </div>
-              <div class="home-book-group">
-                <h3><i data-lucide="globe"></i> Dünya Klasikleri</h3>
-                <div class="home-book-grid" id="home-classic-books"></div>
-              </div>
-            </div>
-          </section>
-
           <div class="feed-head">
             <div>
               <h2>Akış</h2>
@@ -250,7 +220,7 @@
                 <span>Sırala:</span>
                 <select id="sort-select" aria-label="Sıralama">
                   <option value="recent" selected>En yeni</option>
-                  <option value="likes">En Çok Beğenilen</option>
+                  <option value="likes" data-i18n="En Çok Beğenilen">En Çok Beğenilen</option>
                 </select>
               </label>
             </div>
@@ -319,11 +289,24 @@
           </div>
           <div class="writing-list" id="discover-latest-posts"></div>
 
-          <div class="page-head page-head--small page-head--section">
-            <div><h2>Popüler kitaplar</h2></div>
-            <button class="text-btn" type="button" data-view="library">Tüm kitaplar →</button>
-          </div>
-          <div class="home-book-grid" id="discover-popular-books"></div>
+          <section class="home-books" aria-labelledby="discover-books-title">
+            <div class="page-head page-head--small page-head--section">
+              <div>
+                <h2 id="discover-books-title">Önerilenler</h2>
+              </div>
+              <button class="text-btn" type="button" data-view="library">Tüm kitaplar →</button>
+            </div>
+            <div class="home-book-columns">
+              <div class="home-book-group">
+                <h3><i data-lucide="book-open"></i> İslami Kitaplar</h3>
+                <div class="home-book-grid" id="discover-islamic-books"></div>
+              </div>
+              <div class="home-book-group">
+                <h3><i data-lucide="globe"></i> Dünya Klasikleri</h3>
+                <div class="home-book-grid" id="discover-classic-books"></div>
+              </div>
+            </div>
+          </section>
 
           <div class="curriculum-grid" id="discover-curated-lists"></div>
         </section>
@@ -421,23 +404,6 @@
           </div>
 
           <div id="community-circles">
-            <div class="community-functions" aria-label="Halkaların işlevleri">
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="book-open"></i></span>
-                <h3>Ortak okuma</h3>
-                <p data-i18n="Aynı eseri birlikte oku, ilerlemeyi paylaş.">Aynı eseri birlikte oku, ilerlemeyi paylaş.</p>
-              </article>
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="messages-square"></i></span>
-                <h3>Müzakere</h3>
-                <p>Sorularını sor, farklı bakış açılarıyla birlikte düşün.</p>
-              </article>
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="quote"></i></span>
-                <h3>Paylaşım</h3>
-                <p data-i18n="Öne çıkan alıntıları ve incelemeleri halkayla paylaş.">Öne çıkan alıntıları ve incelemeleri halkayla paylaş.</p>
-              </article>
-            </div>
             <div class="circle-grid" id="circle-grid"></div>
             <div class="page-head page-head--small">
               <div><h2>Katılabileceğin Halkalar</h2></div>
@@ -446,23 +412,6 @@
           </div>
 
           <div id="community-meclis" hidden>
-            <div class="community-functions" aria-label="Meclislerin işlevleri">
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="messages-square"></i></span>
-                <h3 data-i18n="Müzakere">Müzakere</h3>
-                <p data-i18n="Sorularını sor, farklı bakış açılarıyla birlikte düşün.">Sorularını sor, farklı bakış açılarıyla birlikte düşün.</p>
-              </article>
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="quote"></i></span>
-                <h3 data-i18n="Paylaşım">Paylaşım</h3>
-                <p data-i18n="Öne çıkan alıntıları ve incelemeleri halkayla paylaş.">Öne çıkan alıntıları ve incelemeleri halkayla paylaş.</p>
-              </article>
-              <article class="function-card">
-                <span class="function-icon"><i data-lucide="book-open"></i></span>
-                <h3 data-i18n="Ortak okuma">Ortak okuma</h3>
-                <p data-i18n="Aynı eseri birlikte oku, ilerlemeyi paylaş.">Aynı eseri birlikte oku, ilerlemeyi paylaş.</p>
-              </article>
-            </div>
             <div class="meclis-grid" id="meclis-grid"></div>
           </div>
 
@@ -878,15 +827,6 @@
             <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="lists" type="button">Listelerim</button>
           </div>
           <div id="shelf-panel"></div>
-
-          <div class="page-head page-head--small">
-            <div><h2 data-i18n="Hatıratım">Hatıratım</h2></div>
-          </div>
-          <div class="profile-tabs" role="tablist" aria-label="Hatıratım">
-            <button class="profile-tab is-active" role="tab" aria-selected="true" data-library-tab="quotes" type="button" data-i18n="Alıntılarım">Alıntılarım</button>
-            <button class="profile-tab" role="tab" aria-selected="false" data-library-tab="reviews" type="button" data-i18n="İncelemelerim">İncelemelerim</button>
-          </div>
-          <div id="library-panel"></div>
 
           <div class="page-head page-head--small">
             <div><h2 data-i18n="Halkalarım">Halkalarım</h2></div>

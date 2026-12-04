@@ -98,7 +98,6 @@ const state = {
   sort: 'recent',
   openComments: new Set(),
   shelfTab: 'reading',
-  libraryTab: 'quotes',
   interactionTab: 'liked',
   interactions: null,
   currentBook: null,
@@ -1663,13 +1662,22 @@ async function loadBookFilterOptions() {
         { value: 'focus:turkish', label: t('Türk edebiyatı') },
         { value: 'focus:science', label: t('Bilim ve teknoloji') }
       ];
-      const entries = [
-        ...(options.categories || []).map((value) => ({ value: `cat:${value}`, label: value })),
-        ...(options.genres || []).map((value) => ({ value: `genre:${value}`, label: value })),
-        ...focusOptions
-      ];
-      const unique = entries.sort((a, b) => compareCatalogNames(a.label, b.label));
-      topic.innerHTML = `<option value="">${t('Tüm türler')}</option>` + unique
+      // Aynı etiket kategori ve türde birlikte geçebiliyor (ör. iki "Tefsir").
+      // Tekilleştirirken kategori önceliklidir; seçkiler ayrı önekle gösterilir.
+      const byLabel = new Map();
+      const addEntry = (value, label, rank) => {
+        const key = String(label || '').trim().toLocaleLowerCase('tr-TR');
+        if (!key || byLabel.has(key)) return;
+        byLabel.set(key, { value, label, rank });
+      };
+      (options.categories || []).forEach((value) => addEntry(`cat:${value}`, value, 0));
+      (options.genres || []).forEach((value) => addEntry(`genre:${value}`, value, 1));
+      const unique = [...byLabel.values()].sort((a, b) =>
+        compareCatalogNames(a.label, b.label) || a.rank - b.rank);
+      const focusEntries = focusOptions.map((item) => ({
+        ...item, label: t('Seçki: {n}', { n: item.label })
+      }));
+      topic.innerHTML = `<option value="">${t('Tüm türler')}</option>` + [...unique, ...focusEntries]
         .map((item) => `<option value="${esc(item.value)}">${esc(item.label)}</option>`).join('');
       topic.value = selected;
     }
@@ -1948,7 +1956,7 @@ function renderCurricula() {
 
 const FEATURED_CLASSIC_TITLES = ['Suç ve Ceza', 'Simyacı', 'İnsan Ne İle Yaşar', 'Dil Belası / Afetleri'];
 
-function homePicks(type) {
+function recommendedPicks(type) {
   if (type === 'classic') {
     const byTitle = new Map(state.data.books.map((b) => [b.title, b]));
     const featured = FEATURED_CLASSIC_TITLES.map((title) => byTitle.get(title)).filter(Boolean);
@@ -1969,39 +1977,36 @@ function miniBook(b) {
   </div>`;
 }
 
-function renderHomeBooks() {
-  const islamic = homePicks('islamic');
-  const classics = homePicks('classic');
-  $('#home-islamic-books').innerHTML = islamic.length
+function renderRecommendedBooks() {
+  const islamic = recommendedPicks('islamic');
+  const classics = recommendedPicks('classic');
+  $('#discover-islamic-books').innerHTML = islamic.length
     ? islamic.map(miniBook).join('')
     : `<p class="rail-muted">${t('Bu kategoride henüz kitap yok.')}</p>`;
-  $('#home-classic-books').innerHTML = classics.length
+  $('#discover-classic-books').innerHTML = classics.length
     ? classics.map(miniBook).join('')
     : `<p class="rail-muted">${t('Bu kategoride henüz kitap yok.')}</p>`;
 }
 
 /* ---------------- Bildirimler ---------------- */
 
-function notificationsSeenKey(scope = 'activity') {
-  return `ilimhalkasi.notifications.${state.user?.id || 'guest'}.${scope}`;
+function notificationsSeenKey() {
+  return `ilimhalkasi.notifications.${state.user?.id || 'guest'}.all`;
 }
 
-function notificationsSeenAt(scope = 'activity') {
-  let raw = Number(localStorage.getItem(notificationsSeenKey(scope)));
-  if (!raw && scope === 'activity') {
-    raw = Number(localStorage.getItem(`ilimhalkasi.notifications.${state.user?.id || 'guest'}`));
-  }
-  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+function notificationsSeenAt() {
+  const raw = Number(localStorage.getItem(notificationsSeenKey()));
+  if (Number.isFinite(raw) && raw > 0) return raw;
+  // Duyurular ve etkinlikler ayrı tutulduğu eski sürümden geçiş:
+  // iki zaman damgasından daha yenisini başlangıç kabul et.
+  const legacy = (scope) => Number(localStorage.getItem(
+    `ilimhalkasi.notifications.${state.user?.id || 'guest'}.${scope}`,
+  )) || 0;
+  return Math.max(legacy('activity'), legacy('announcement'));
 }
 
-function markNotificationsSeen(scope = 'activity') {
-  const now = String(Date.now() / 1000);
-  if (scope === 'all') {
-    localStorage.setItem(notificationsSeenKey('activity'), now);
-    localStorage.setItem(notificationsSeenKey('announcement'), now);
-  } else {
-    localStorage.setItem(notificationsSeenKey(scope), now);
-  }
+function markNotificationsSeen() {
+  localStorage.setItem(notificationsSeenKey(), String(Date.now() / 1000));
   renderNotifications();
 }
 
@@ -2065,7 +2070,6 @@ function collectNotifications() {
   const data = state.data;
   const me = state.user;
   if (!data || !me) return [];
-  const meId = Number(me.id);
   const items = [];
 
   (data.announcements || []).forEach((a) => {
@@ -2082,9 +2086,6 @@ function collectNotifications() {
   });
 
   (data.notifications || []).forEach((note) => {
-    // Yorum bildirimleri aşağıda bootstrap içindeki yorumlardan toplanıyor;
-    // sunucu kaydıyla çift oluşmaması için bu türü atla.
-    if (note.kind === 'comment') return;
     const actor = note.actor?.display_name || t('Bilinmeyen yazar');
     const group = note.group?.name || t('Halka');
     let title;
@@ -2101,6 +2102,9 @@ function collectNotifications() {
     } else if (note.kind === 'group_message') {
       title = t('Yeni meclis mesajı');
       body = t('{name} {group} sohbetine mesaj yazdı', { name: actor, group });
+    } else if (note.kind === 'comment') {
+      title = t('Yorumun var');
+      body = String(note.text || t('{name} paylaşımına yorum yazdı', { name: actor }));
     } else if (note.kind === 'like') {
       title = t('Paylaşımın beğenildi');
       body = String(note.text || t('{name} paylaşımını beğendi', { name: actor }));
@@ -2123,30 +2127,11 @@ function collectNotifications() {
       kind: note.kind,
       view: note.view || 'home',
       target: note.target || '',
-      actorId: note.actor?.id
+      actorId: note.actor?.id,
+      postId: note.post?.id || 0,
+      postBook: note.post?.book || '',
+      postType: note.post?.type || ''
     });
-  });
-
-  const walkComments = (comments, post) => {
-    (comments || []).forEach((c) => {
-      const authorId = Number(c.author?.id);
-      if (authorId && authorId !== meId) {
-        items.push({
-          id: `comment-${c.id}`,
-          icon: '✎',
-          title: t('Yorumun var'),
-          body: `${c.author?.display_name || t('Bilinmeyen yazar')} ${t('yeni bir yorum yazdı')} · ${post.book}`,
-          ts: Number(c.created_at) || 0,
-          kind: 'comment',
-          view: 'journal',
-          target: null
-        });
-      }
-      if (c.replies) walkComments(c.replies, post);
-    });
-  };
-  (data.posts || []).forEach((post) => {
-    if (Number(post.author_id || post.author?.id) === meId) walkComments(post.comments, post);
   });
 
   (data.tickets || []).forEach((ticket) => {
@@ -2165,9 +2150,7 @@ function collectNotifications() {
     });
   });
 
-  return items
-    .sort((a, b) => b.ts - a.ts)
-    .slice(0, 30);
+  return items.sort((a, b) => b.ts - a.ts);
 }
 
 function notificationItemHTML(n, unread) {
@@ -2175,6 +2158,8 @@ function notificationItemHTML(n, unread) {
     <button class="notification-item${unread ? ' is-unread' : ''}" type="button"
       data-notification-id="${esc(n.id)}" data-notification-kind="${esc(n.kind || '')}"
       data-notification-view="${esc(n.view)}" data-notification-actor="${esc(n.actorId || '')}"
+      data-notification-post="${esc(n.postId || '')}" data-notification-book="${esc(n.postBook || '')}"
+      data-notification-post-type="${esc(n.postType || '')}"
       data-notification-target="${esc(n.target || '')}">
       <span class="notification-icon" aria-hidden="true">${n.icon}</span>
       <span class="notification-body">
@@ -2186,47 +2171,32 @@ function notificationItemHTML(n, unread) {
 }
 
 function renderNotifications() {
-  const announcementList = $('#notifications-list');
   const allList = $('#notifications-view-list');
-  if (!announcementList && !allList) return;
-
   const items = collectNotifications();
-  const announcementSeen = notificationsSeenAt('announcement');
-  const activitySeen = notificationsSeenAt('activity');
-  const isUnread = (n) => n.ts > (n.kind === 'announcement' ? announcementSeen : activitySeen);
+  const seenAt = notificationsSeenAt();
+  const isUnread = (n) => n.ts > seenAt;
   const unread = items.filter(isUnread).length;
 
   $$('#notifications-btn .badge-count, #sidebar-notifications-btn .badge-count').forEach((badge) => {
     badge.textContent = unread > 99 ? '99+' : String(unread);
     badge.hidden = unread === 0;
   });
-  $('#notifications-btn')?.setAttribute('aria-label', `${t('Duyurular')}${unread ? ` (${unread})` : ''}`);
+  $('#notifications-btn')?.setAttribute('aria-label', `${t('Bildirimler')}${unread ? ` (${unread})` : ''}`);
   $('#sidebar-notifications-btn')?.setAttribute('aria-label', `${t('Bildirimlerim')}${unread ? ` (${unread})` : ''}`);
 
-  const paint = (el, rows, emptyKey) => {
-    if (!el) return;
-    el.innerHTML = rows.length
-      ? rows.map((n) => notificationItemHTML(n, isUnread(n))).join('')
-      : `<p class="notifications-empty">${t(emptyKey)}</p>`;
-  };
-  paint(announcementList, items.filter((n) => n.kind === 'announcement'), 'Henüz duyuru yok.');
-  paint(allList, items, 'Henüz bildirim yok.');
-  const panel = $('#notifications-panel');
-  if (panel && !panel.hidden) applyStaticI18n(panel);
+  if (allList) {
+    allList.innerHTML = items.length
+      ? items.map((n) => notificationItemHTML(n, isUnread(n))).join('')
+      : `<p class="notifications-empty">${t('Henüz bildirim yok.')}</p>`;
+  }
   const view = $('#view-notifications');
   if (view?.classList.contains('is-active')) applyStaticI18n(view);
 }
 
-function toggleNotifications(force) {
-  const panel = $('#notifications-panel');
-  if (!panel) return;
-  const open = typeof force === 'boolean' ? force : panel.hidden;
-  panel.hidden = !open;
-  $('#notifications-btn')?.setAttribute('aria-expanded', String(open));
-  if (open) {
-    renderNotifications();
-    markNotificationsSeen('announcement');
-  }
+function openNotificationsView() {
+  if (!state.user) { requestAccount(); return; }
+  switchView('notifications');
+  markNotificationsSeen();
 }
 
 /* ---------------- Rehberler / âlimler ---------------- */
@@ -2636,7 +2606,7 @@ function bookPostHTML(post) {
   const isReview = post.type === 'review';
   const author = post.author || {};
   return `
-    <article class="book-post-card ${isReview ? 'is-review' : 'is-quote'}">
+    <article class="book-post-card ${isReview ? 'is-review' : 'is-quote'}" data-post-id="${esc(post.id)}">
       <div class="book-post-head">
         <button class="book-post-author" type="button" data-profile-user="${esc(author.id || 0)}">
           ${avatarHTML(author, 'avatar--sm')}
@@ -3017,49 +2987,6 @@ function curriculumCardHTML(c) {
   </article>`;
 }
 
-function renderLibraryPanel() {
-  const panel = $('#library-panel');
-  const uid = state.user?.id ?? 0;
-  if (state.libraryTab === 'quotes') {
-    const quotes = myPosts().filter((p) => p.type === 'quote');
-    panel.innerHTML = quotes.length ? `<div class="postcard-grid">${quotes.map((p) => `
-      <div class="mini-postcard"><span class="quote-mark">“</span><p>${esc(p.text)}</p><small>— ${esc(p.book)}, ${esc(p.writer)}</small>${ownActionsHTML('post', p.id)}</div>`).join('')}</div>`
-      : `<div class="shelf-empty">${t('Henüz alıntı paylaşmadın.')}</div>`;
-  } else {
-    const reviews = myPosts().filter((p) => p.type === 'review');
-    const debates = [];
-    Object.entries(state.data.debates).forEach(([book, questions]) => {
-      questions.forEach((q) => {
-        if (q.author.id === uid) {
-          debates.push(`<div class="writing-item"><strong>❖ ${t('Müzakere Masası')} · ${esc(book)}</strong><p>${esc(q.text)}</p></div>`);
-        }
-        q.answers.forEach((a) => {
-          if (a.author.id === uid) {
-            debates.push(`<div class="writing-item"><strong>✧ ${t('Yanıt')} · ${esc(book)}</strong><p>${esc(a.text)}</p></div>`);
-          }
-        });
-      });
-    });
-    panel.innerHTML = `<div class="writing-list">
-      ${debates.join('')}
-      ${reviews.map((r) => {
-        const book = state.data.books.find((b) => b.title === r.book)
-          || (state.data.scholars || []).flatMap((s) => [...(s.bookItems || []), ...(s.recommendedItems || [])])
-            .find((b) => b.title === r.book) || { title: r.book, author: r.writer, cover: '' };
-        return `<div class="writing-item review-writing">
-          ${bookCoverHTML(book)}
-          <div>
-            <strong>${esc(r.book)}</strong><small>${esc(r.writer || book.author || '')}</small>
-            <p>${esc(r.text)}</p><span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - (r.rating || 0))}</span>
-            ${ownActionsHTML('post', r.id)}
-          </div>
-        </div>`;
-      }).join('')}
-      ${debates.length || reviews.length ? '' : `<div class="shelf-empty">${t('Henüz inceleme veya müzakere katkın yok.')}</div>`}
-    </div>`;
-  }
-}
-
 function renderAll() {
   renderIdentity();
   renderRightRail();
@@ -3067,7 +2994,7 @@ function renderAll() {
   renderFeedTabs();
   renderFeed();
   renderLibrary();
-  renderHomeBooks();
+  renderRecommendedBooks();
   renderCircles();
   renderPostcards();
   renderCircleFeed();
@@ -3079,7 +3006,6 @@ function renderAll() {
   renderReviews();
   selectJournalTab(state.journalTab);
   renderShelfPanel();
-  renderLibraryPanel();
   renderInteractions();
   renderBookRequests();
   renderProfileCurricula();
@@ -3114,16 +3040,6 @@ function renderDiscoverSections() {
             <small>— ${esc(p.book)}${p.writer ? `, ${esc(p.writer)}` : ''}</small>
           </article>`).join('')
       : `<div class="shelf-empty">${t('Henüz bir paylaşım yok.')}</div>`;
-  }
-
-  const bookHost = $('#discover-popular-books');
-  if (bookHost) {
-    const books = [...(state.data?.books || [])]
-      .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
-      .slice(0, 6);
-    bookHost.innerHTML = books.length
-      ? books.map(miniBook).join('')
-      : `<p class="rail-muted">${t('Bu alanda henüz kitap yok.')}</p>`;
   }
 
   const listHost = $('#discover-curated-lists');
@@ -3343,7 +3259,6 @@ function switchView(name, skipHistory = false) {
   if (name === 'users') loadRecommendedUsers();
   if (name === 'profile' && !state.interactions) loadInteractions();
   if (name === 'notifications') {
-    markNotificationsSeen('all');
     applyStaticI18n($('#view-notifications') || document);
   }
   if (name === 'discover') renderDiscoverSections();
@@ -3373,11 +3288,9 @@ function goBackView() {
   return false;
 }
 
-// Android WebView geri tuşu için: açık panel/modalı kapatır, değilse bir önceki sayfaya döner.
+// Android WebView geri tuşu için: açık modalı kapatır, değilse bir önceki sayfaya döner.
 // true döndürürse uygulama olayı yuttu demektir, false ise Activity çıkışı yönetir.
 function appBack() {
-  const panel = $('#notifications-panel');
-  if (panel && !panel.hidden) { toggleNotifications(false); return true; }
   const openModal = document.querySelector('.modal-backdrop:not([hidden])');
   if (openModal) {
     const closeButton = openModal.querySelector('.modal-close');
@@ -3901,10 +3814,33 @@ $('.feed-controls .tabs')?.addEventListener('click', (e) => {
 $$('[data-community-tab]').forEach((tab) => tab.addEventListener('click', () => selectCommunityTab(tab.dataset.communityTab)));
 $$('[data-journal-tab]').forEach((tab) => tab.addEventListener('click', () => selectJournalTab(tab.dataset.journalTab)));
 
+async function openPostFromNotification(postId, bookTitle) {
+  const key = bookTitle ? (bookKeyForTitle(bookTitle) || bookTitle) : '';
+  if (!key) return;
+  await openBook(key);
+  $('.detail-tab[data-detail-tab="posts"]')?.click();
+  const find = () => document.querySelector(`#book-posts [data-post-id="${postId}"]`);
+  let el = find();
+  const deadline = Date.now() + 8000;
+  while (!el && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    el = find();
+  }
+  if (!el) { toast(t('Paylaşım bulunamadı')); return; }
+  el.classList.add('is-highlighted');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => el.classList.remove('is-highlighted'), 2600);
+}
+
 function handleNotificationClick(e) {
   const item = e.target.closest('[data-notification-view]');
   if (!item) return;
-  toggleNotifications(false);
+  const postId = Number(item.dataset.notificationPost || 0);
+  const bookTitle = item.dataset.notificationBook || '';
+  if (postId && bookTitle) {
+    openPostFromNotification(postId, bookTitle);
+    return;
+  }
   const actorId = Number(item.dataset.notificationActor || 0);
   if (item.dataset.notificationKind === 'follow' && actorId) {
     openPublicProfile(actorId);
@@ -3919,22 +3855,12 @@ function handleNotificationClick(e) {
 }
 
 $('#notifications-btn')?.addEventListener('click', (e) => {
-  e.stopPropagation();
   e.preventDefault();
   e.currentTarget.blur();
-  toggleNotifications();
+  openNotificationsView();
 });
-$('#notifications-close')?.addEventListener('click', () => toggleNotifications(false));
-$('#notifications-mark-read')?.addEventListener('click', () => markNotificationsSeen('announcement'));
-$('#notifications-view-mark-read')?.addEventListener('click', () => markNotificationsSeen('all'));
-$('#notifications-list')?.addEventListener('click', handleNotificationClick);
+$('#notifications-view-mark-read')?.addEventListener('click', () => markNotificationsSeen());
 $('#notifications-view-list')?.addEventListener('click', handleNotificationClick);
-
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('#notifications-panel') && !e.target.closest('#notifications-btn')) {
-    toggleNotifications(false);
-  }
-});
 
 $$('.chip[data-filter]').forEach((chip) => chip.addEventListener('click', () => {
   $$('.chip[data-filter]').forEach((c) => c.classList.remove('is-active'));
@@ -4153,7 +4079,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   closeModal();
   editModal.hidden = true;
-  toggleNotifications(false);
   if (!passwordModal.hidden) closePasswordModal();
   $('#book-search-form').hidden = true;
 });
@@ -4198,7 +4123,7 @@ $('#publish-quote').addEventListener('click', async () => {
 });
 
 /* Kitap detayı ve müzakere */
-['#book-grid', '#home-islamic-books', '#home-classic-books'].forEach((sel) => {
+['#book-grid', '#discover-islamic-books', '#discover-classic-books'].forEach((sel) => {
   $(sel).addEventListener('click', (e) => {
     const more = e.target.closest('[data-load-more]');
     if (more) { loadCatalog(false); return; }
@@ -4206,7 +4131,7 @@ $('#publish-quote').addEventListener('click', async () => {
     if (card) openBook(card.dataset.book);
   });
 });
-['#shelf-panel', '#library-panel'].forEach((sel) => $(sel).addEventListener('click', (e) => {
+['#shelf-panel'].forEach((sel) => $(sel).addEventListener('click', (e) => {
   const card = e.target.closest('[data-book]');
   if (card) openBook(card.dataset.book);
 }));
@@ -4566,14 +4491,6 @@ $$('[data-interaction-tab]').forEach((tab) => tab.addEventListener('click', () =
   tab.setAttribute('aria-selected', 'true');
   state.interactionTab = tab.dataset.interactionTab;
   loadInteractions();
-}));
-
-$$('[data-library-tab]').forEach((tab) => tab.addEventListener('click', () => {
-  $$('[data-library-tab]').forEach((t) => { t.classList.remove('is-active'); t.setAttribute('aria-selected', 'false'); });
-  tab.classList.add('is-active');
-  tab.setAttribute('aria-selected', 'true');
-  state.libraryTab = tab.dataset.libraryTab;
-  renderLibraryPanel();
 }));
 
 /* Liste oluşturma: profil ve Listelerim */

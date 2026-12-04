@@ -3062,7 +3062,7 @@ def serialize_notification(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
 
 def notifications_for(conn: sqlite3.Connection, user_id: int) -> list[dict]:
     rows = conn.execute(
-        "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50",
+        "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC",
         (user_id,),
     ).fetchall()
     return [serialize_notification(conn, r) for r in rows]

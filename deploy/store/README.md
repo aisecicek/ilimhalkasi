@@ -29,8 +29,8 @@ arasında olmalıdır. Buradaki görüntüler tam 9:16'dır.
 - Headless Edge, 540×960 CSS piksel + 2× cihaz ölçeği (1080×1920 piksel),
   mobil kullanıcı aracısı, gizli kaydırma çubuğu.
 - Ekranlar: akıştaki üç gerçek alıntı, kütüphane (Felsefe kategorisi, başlığa
-  göre sıralı), `Suç ve Ceza` sayfasındaki gerçek alıntılar, halkalar ve ana
-  sayfadaki önerilen kitaplar rafı.
+  göre sıralı), `Suç ve Ceza` sayfasındaki gerçek alıntılar, halkalar ve
+  **Keşfet** sayfasındaki önerilen kitaplar rafı.
 - Takipçi/beğeni gibi sayaçlar yalnızca veritabanındaki gerçek kayıtlardan gelir.
 - Görüntülerde kişisel veri, e-posta veya özel mesaj yok.
 

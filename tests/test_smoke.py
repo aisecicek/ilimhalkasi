@@ -642,8 +642,10 @@ class SmokeAPITests(unittest.TestCase):
         self.assertIn("notifications-panel--page", css)
         self.assertNotIn('id="all-notifications-panel"', index_html)
         self.assertNotIn("function toggleAllNotifications(", app_js)
-        self.assertIn("markNotificationsSeen('announcement')", app_js)
-        self.assertIn("markNotificationsSeen('all')", app_js)
+        self.assertNotIn("markNotificationsSeen('announcement')", app_js)
+        self.assertNotIn("markNotificationsSeen('all')", app_js)
+        self.assertIn("function markNotificationsSeen()", app_js)
+        self.assertIn("openNotificationsView()", app_js)
         self.assertNotIn("bottom-notifications-btn", index_html)
         self.assertNotIn("bottom-notifications-btn", app_js)
 
@@ -1467,14 +1469,14 @@ class SmokeAPITests(unittest.TestCase):
         self.assertNotIn("nav-quick-label", css)
         self.assertNotIn("transform: translateY(-7px);", css)
 
-        self.assertIn('<span data-i18n="Duyurular">Duyurular</span>', index_html)
+        self.assertIn('<span data-i18n="Bildirimler">Bildirimler</span>', index_html)
         self.assertIn('<span data-i18n="Ara">Ara</span>', index_html)
-        self.assertIn('<span data-i18n="Okundu">Okundu</span>', index_html)
+        self.assertIn('data-i18n="Tümünü okundu işaretle">Tümünü okundu işaretle</button>', index_html)
         self.assertIn('<span data-i18n="Şikayet ve talepler">Şikayet ve talepler</span>', index_html)
         self.assertIn("'Duyurular':", (PROJECT_ROOT / "i18n.js").read_text(encoding="utf-8"))
         self.assertIn("'Ara':", app_js + (PROJECT_ROOT / "i18n.js").read_text(encoding="utf-8"))
 
-        # Üst panel yalnızca Duyurular + Ara; marka tam ortada.
+        # Üst panel yalnızca Bildirimler + Ara; marka tam ortada.
         top_actions = index_html.split('<div class="top-actions">', 1)[1].split('</div>', 1)[0]
         self.assertIn('id="notifications-btn"', top_actions)
         self.assertIn('id="search-open-btn"', top_actions)
@@ -1583,16 +1585,16 @@ class SmokeAPITests(unittest.TestCase):
             '--display: "Lora", Georgia, serif;',
             '--sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
             '--arabic: "Amiri", "Traditional Arabic", "Noto Naskh Arabic", serif;',
-            '--brand-size: clamp(19px, 4.4vw, 21px);',
-            '--title-size: clamp(21px, 4.8vw, 25px);',
-            '--heading-size: clamp(15px, 3.8vw, 17px);',
-            '--card-title-size: clamp(14px, 3.6vw, 15px);',
-            '--card-body-size: clamp(12px, 3.3vw, 13px);',
-            '--reading-size: clamp(15px, 4vw, 16px);',
-            '--reading-line: 1.7;',
+            '--brand-size: clamp(18px, 4vw, 20px);',
+            '--title-size: clamp(19px, 4.2vw, 22px);',
+            '--heading-size: clamp(14px, 3.4vw, 15px);',
+            '--card-title-size: clamp(12.5px, 3.2vw, 13.5px);',
+            '--card-body-size: clamp(11.5px, 3vw, 12px);',
+            '--reading-size: clamp(13.5px, 3.6vw, 14.5px);',
+            '--reading-line: 1.65;',
             '--button-size: 13px;',
-            '--ui-size: 13px;',
-            '--meta-size: 11px;',
+            '--ui-size: 12px;',
+            '--meta-size: 10.5px;',
             '[data-theme="gece"] .top-brand { font-weight: 600; letter-spacing: .8px; }',
         ):
             self.assertIn(marker, css, "missing typography token: " + marker)
@@ -1699,7 +1701,9 @@ class SmokeAPITests(unittest.TestCase):
 
         self.assertIn('<h1 id="users-title" data-i18n="Kullanıcılar">Kullanıcılar</h1>', index_html)
         meclis = index_html.split('<div id="community-meclis" hidden>', 1)[1]
-        self.assertIn('class="community-functions"', meclis)
+        self.assertNotIn('class="community-functions"', meclis)
+        self.assertNotIn('class="community-functions"', index_html,
+                         "halka/meclis tanıtım kartları kaldırılmalı")
 
         for button_id in (
             "invite-btn",
@@ -1723,7 +1727,7 @@ class SmokeAPITests(unittest.TestCase):
             ".discover-writing-head strong { font-size: var(--card-title-size) !important;",
             ".profile-hero .follow-counts b {",
             "font-size: 13px !important;",
-            ".profile-hero .profile-bio { font-size: 14px !important;",
+            ".profile-hero .profile-bio { font-size: 13px !important;",
             '". . action"',
             ".profile-hero > #edit-profile-btn { grid-area: action; justify-self: end; margin-top: 0; }",
         ):
