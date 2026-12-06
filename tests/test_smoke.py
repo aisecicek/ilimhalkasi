@@ -654,7 +654,8 @@ class SmokeAPITests(unittest.TestCase):
         self.assertIn("bottomNavEl?.addEventListener('click'", app_js)
         self.assertIn("data-i18n-aria=\"Ne paylaşmak istersin?\"", index_html)
         self.assertIn(">Halkalar ve Meclisler<", index_html)
-        self.assertIn("grid-template-columns: auto minmax(0, 1fr) auto", css)
+        self.assertIn("grid-template-columns: auto minmax(0, 1fr)", css)
+        self.assertIn('"avatar identity"\n    "actions actions"', css)
         self.assertIn(".page-head--tight .head-actions {", css)
 
         self.assertIn('id="notifications-btn"', index_html)
@@ -1758,13 +1759,26 @@ class SmokeAPITests(unittest.TestCase):
             ".profile-hero .follow-counts b {",
             "font-size: 13px !important;",
             ".profile-hero .profile-bio { font-size: 13px !important;",
-            'grid-template-areas: "avatar identity action"',
-            ".profile-hero > #edit-profile-btn { grid-area: action; align-self: start; justify-self: end; margin-top: 0; }",
+            "grid-template-areas:",
+            ".profile-hero > .profile-actions { grid-area: actions; }",
+            ".profile-actions > .btn {",
+            ".profile-actions > .more-wrap { flex: 0 0 auto; }",
             "-webkit-line-clamp: 3;",
             ".profile-bio[hidden] { display: none; }",
-            '.profile-hero--public > .public-actions { grid-area: actions; }',
         ):
             self.assertIn(marker, css, "missing layout marker: " + marker)
+
+        # Avatar rozeti çerçevenin içinde kalmalı; dışarı taşıp metne girmemeli.
+        star_block = css.split(".frame-star {", 1)[1].split("}", 1)[0]
+        self.assertIn("right: 1px;", star_block)
+        self.assertIn("bottom: 1px;", star_block)
+        self.assertNotIn("right: -", star_block)
+
+        # İki profil de aynı işlem satırı yapısını kullanmalı.
+        self.assertIn(
+            '<div class="profile-actions profile-actions--single"', index_html
+        )
+        self.assertIn('class="profile-actions" role="group"', index_html)
 
     def test_library_filters_rules_and_compact_actions_are_tidy(self) -> None:
         index_html = (PROJECT_ROOT / "index.html").read_text(encoding="utf-8")

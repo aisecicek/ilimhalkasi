@@ -1201,8 +1201,10 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 /* ---------- Profil başlığı: tek tip hiyerarşi ---------- */
 .profile-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "avatar identity action";
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "avatar identity"
+    "actions actions";
   align-items: start;
   gap: 16px 20px;
   margin-top: 14px;
@@ -1211,9 +1213,9 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
   border-radius: var(--radius);
   background: linear-gradient(120deg, rgba(255,255,255,.9), rgba(242,239,233,.8));
 }
-.profile-hero > .avatar-frame { grid-area: avatar; align-self: start; }
+.profile-hero > .avatar-frame { grid-area: avatar; align-self: start; max-width: 100%; }
 .profile-hero > .profile-identity { grid-area: identity; min-width: 0; }
-.profile-hero > #edit-profile-btn { grid-area: action; align-self: start; justify-self: end; margin-top: 0; }
+.profile-hero > .profile-actions { grid-area: actions; }
 .profile-hero p { margin: 4px 0 0; color: var(--ink-faint); font-size: var(--card-body-size); line-height: 1.5; }
 .profile-hero h1 { font-weight: 700; }
 .profile-hero #profile-handle-line,
@@ -1652,7 +1654,22 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 
 /* ---- Profil: kimlik, karne, unvanlar ---- */
 .avatar-frame { position: relative; display: inline-grid; place-items: center; flex: none; padding: 5px; border: 2px solid var(--gold); border-radius: 50%; box-shadow: 0 0 0 5px rgba(31,78,61,.13); }
-.frame-star { position: absolute; bottom: -5px; right: -6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: #fff8e8; font-size: 12px; border: 2px solid var(--parchment); }
+.frame-star {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff8e8;
+  font-size: 11px;
+  line-height: 1;
+  border: 2px solid var(--parchment);
+  pointer-events: none;
+}
 .profile-identity { flex: 1; min-width: 0; }
 .identity-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .title-badge { padding: 5px 11px; border: 1px solid var(--gold); border-radius: 30px; background: linear-gradient(135deg, #C79A63, #A66E38); color: #1C1B18; font-size: 10px; font-weight: 700; }
@@ -2609,35 +2626,39 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 }
 
 .public-back { margin-top: 20px; }
-.profile-hero--public {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "avatar identity"
-    "actions actions";
-  gap: 16px 20px;
-}
-.profile-hero--public > .public-actions { grid-area: actions; }
-.public-actions {
+/* Profil işlem satırı: iki profilde de aynı tam genişlik, aynı boşluklar.
+   Metin butonları alanı eşit paylaşır; ikon/menü düğmesi sabit kalır. */
+.profile-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
   padding-top: 16px;
   border-top: 1px solid rgba(216,205,187,.7);
 }
-.public-actions .btn { min-height: 32px; }
-.public-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
-.more-wrap { position: relative; }
+.profile-actions > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+}
+.profile-actions--single > .btn { flex: 1 1 100%; }
+.profile-actions > .more-wrap { flex: 0 0 auto; }
+.profile-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+.more-wrap { position: relative; flex: 0 0 auto; }
 .more-btn { min-width: 34px; font-size: 13px; line-height: 1.3; }
-.public-actions .more-btn.more-btn--icon {
-  width: 32px;
-  min-width: 32px;
+.profile-actions .more-btn.more-btn--icon {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.public-actions .more-btn.more-btn--icon svg { width: 18px; height: 18px; }
+.profile-actions .more-btn.more-btn--icon svg { width: 18px; height: 18px; }
 .more-menu {
   position: absolute;
   top: calc(100% + 7px);
@@ -2721,13 +2742,10 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 
 @media (max-width: 900px) {
   .global-search-results { max-height: 340px; }
-  .profile-hero--public { padding: 20px; }
 }
 @media (max-width: 640px) {
   .search-wrap { max-width: none; }
   .user-card-grid { grid-template-columns: 1fr; }
-  .public-actions { width: 100%; flex-wrap: wrap; }
-  .profile-hero--public { padding: 18px; gap: 14px; }
   .notes-grid { grid-template-columns: 1fr; }
   .global-search-results {
     position: fixed;
@@ -3412,39 +3430,24 @@ body::before {
   }
 
   .profile-hero {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
       "avatar identity"
-      ". action";
+      "actions actions";
     gap: 14px;
     align-items: start;
     padding: 18px;
   }
   .profile-hero > .avatar-frame { grid-area: avatar; justify-self: start; }
   .profile-hero > .profile-identity { grid-area: identity; }
-  .profile-hero > #edit-profile-btn { grid-area: action; justify-self: start; margin-top: 0; }
+  .profile-hero > .profile-actions { grid-area: actions; }
   .profile-hero .avatar--xl { width: 72px; height: 72px; font-size: 34px; }
+  .profile-hero .frame-star { width: 20px; height: 20px; font-size: 10px; }
   .profile-hero .identity-title { gap: 6px 8px; }
   .profile-hero h1 { font-size: var(--title-size); }
   .profile-hero .title-badge { padding: 5px 9px; font-size: 10px; }
   .profile-hero .follow-counts { gap: 10px; margin-top: 8px; }
-  .profile-hero--public {
-    grid-template-columns: 72px minmax(0, 1fr);
-    grid-template-areas:
-      "avatar identity"
-      "actions actions";
-    gap: 14px;
-  }
-  .profile-hero--public > .public-actions { grid-area: actions; }
-  .public-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding-top: 14px;
-  }
-  .public-actions > .btn { width: 100%; }
+  .profile-actions { gap: 8px; padding-top: 14px; }
   .topbar .mobile-only.icon-btn { width: 32px; height: 32px; }
   #search-open-btn {
     width: 34px;
