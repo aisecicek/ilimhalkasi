@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1F4E3D" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>İlim Halkası · Birlikte ilim</title>
+  <title>İlim Halkası</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -20,7 +20,6 @@
           <span class="brand-mark" data-emblem aria-hidden="true"></span>
           <span class="brand-text">
             <strong class="brand-name"><span>İlim</span><span>Halkası</span></strong>
-            <small>birlikte ilim</small>
           </span>
         </a>
         <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Menüyü daralt veya genişlet" title="Menüyü aç / kapat"><i data-lucide="panel-left-close"></i></button>
@@ -34,6 +33,9 @@
           </button>
           <button class="nav-item" data-view="library" type="button">
             <span class="nav-icon" aria-hidden="true"><i data-lucide="library"></i></span> Kütüphane
+          </button>
+          <button class="nav-item" data-view="my-library" type="button">
+            <span class="nav-icon" aria-hidden="true"><i data-lucide="book-marked"></i></span> Kütüphanem
           </button>
           <div class="nav-group" id="discover-nav-group">
             <button class="nav-item nav-item--group" data-view="discover" type="button">
@@ -54,7 +56,7 @@
               <span class="nav-icon" aria-hidden="true"><i data-lucide="feather"></i></span> Yazarlar
             </button>
             <button class="nav-item nav-item--sub" data-view="lists" type="button">
-              <span class="nav-icon" aria-hidden="true"><i data-lucide="list"></i></span> Seçkiler
+              <span class="nav-icon" aria-hidden="true"><i data-lucide="list"></i></span> Listelerim
             </button>
           </div>
         </div>
@@ -154,7 +156,7 @@
           <button class="md-tab" type="button" data-view="discover" data-i18n="Keşfet" aria-current="page">Keşfet</button>
           <button class="md-tab" type="button" data-view="authors" data-i18n="Yazarlar">Yazarlar</button>
           <button class="md-tab" type="button" data-view="users" data-i18n="Kullanıcılar">Kullanıcılar</button>
-          <button class="md-tab" type="button" data-view="lists" data-i18n="Seçkiler">Seçkiler</button>
+          <button class="md-tab" type="button" data-view="lists" data-i18n="Listelerim">Listelerim</button>
         </div>
 
         <!-- MOBİL: filtreli arama ekranı -->
@@ -274,6 +276,24 @@
           <div class="book-grid" id="book-grid"></div>
         </section>
 
+        <!-- ============ KÜTÜPHANEM (kişisel raflar) ============ -->
+        <section class="view" id="view-my-library" aria-labelledby="my-library-title">
+          <div class="page-head">
+            <div>
+              <h1 id="my-library-title">Kütüphanem</h1>
+            </div>
+            <button class="btn btn-outline btn-sm btn-compact" type="button" data-view="library">Katalogda ara →</button>
+          </div>
+          <div class="profile-tabs" role="tablist" aria-label="Kütüphanem rafları">
+            <button class="profile-tab is-active" role="tab" aria-selected="true" data-my-library-tab="reading" type="button">Okuyorum</button>
+            <button class="profile-tab" role="tab" aria-selected="false" data-my-library-tab="finished" type="button">Okuduklarım</button>
+            <button class="profile-tab" role="tab" aria-selected="false" data-my-library-tab="wishlist" type="button">Okuyacaklarım</button>
+            <button class="profile-tab" role="tab" aria-selected="false" data-my-library-tab="abandoned" type="button">Yarım Bıraktıklarım</button>
+          </div>
+          <div class="my-library-grid" id="my-library-panel"></div>
+          <nav class="pagination" id="my-library-pagination" aria-label="Kütüphane sayfaları"></nav>
+        </section>
+
         <!-- ============ KEŞFET ============ -->
         <section class="view" id="view-discover" aria-labelledby="discover-title">
           <div class="page-head">
@@ -337,15 +357,20 @@
           <div class="user-card-grid" id="recommended-users"></div>
         </section>
 
-        <!-- ============ LİSTELER / SEÇKİLER ============ -->
+        <!-- ============ LİSTELERİM ============ -->
         <section class="view" id="view-lists" aria-labelledby="lists-title">
           <div class="page-head">
             <div>
-              <h1 id="lists-title">Seçkiler</h1>
+              <h1 id="lists-title">Listelerim</h1>
             </div>
           </div>
 
-          <div class="curriculum-grid" id="list-curricula"></div>
+          <div id="my-lists"></div>
+
+          <div class="page-head page-head--small" id="followed-lists-head">
+            <div><h2>Takip ettiğin listeler</h2></div>
+          </div>
+          <div id="followed-lists"></div>
         </section>
 
         <!-- ============ HERKESİN PROFİLİ ============ -->
@@ -378,7 +403,12 @@
           <div class="page-head page-head--small">
             <div><h2>Son kitapları</h2></div>
           </div>
-          <div class="shelf-grid" id="public-shelf"></div>
+          <div class="shelf-rail" id="public-shelf"></div>
+
+          <div class="page-head page-head--small" id="public-lists-head" hidden>
+            <div><h2>Listeleri</h2></div>
+          </div>
+          <div id="public-lists"></div>
 
           <div class="page-head page-head--small">
             <div><h2>İnceleme ve Alıntıları</h2></div>
@@ -711,7 +741,7 @@
 
           <div class="settings-card">
             <h3 data-i18n="Dil">Dil</h3>
-            <label class="field"><span data-i18n="Dil">Dil</span>
+            <label class="field"><span data-i18n="Arayüz dili">Arayüz dili</span>
               <select data-setting="language">
                 <option value="tr" data-i18n="Türkçe">Türkçe</option>
                 <option value="en" data-i18n="English">English</option>
@@ -759,6 +789,7 @@
             </label>
             <label class="field"><span>Yazı boyutu</span>
               <select data-setting="textSize">
+                <option value="small">Küçük</option>
                 <option value="normal">Normal</option>
                 <option value="large">Büyük</option>
               </select>
@@ -788,7 +819,6 @@
 
           <div class="settings-actions">
             <button class="btn btn-outline btn-sm btn-compact" type="button" id="settings-reset">Varsayılanlara dön</button>
-            <button class="btn btn-gold btn-sm btn-compact" type="button" id="settings-save" data-i18n="Kaydet">Kaydet</button>
           </div>
         </section>
 
@@ -818,11 +848,12 @@
 
           <div class="page-head page-head--small">
             <div><h2 data-i18n="Kütüphanem">Kütüphanem</h2></div>
+            <button class="text-btn" type="button" data-view="my-library">Tüm rafları gör →</button>
           </div>
           <div class="profile-tabs" role="tablist" aria-label="Kitap rafları">
-            <button class="profile-tab is-active" role="tab" aria-selected="true" data-profile-tab="reading" type="button">Şu An Okuduklarım</button>
+            <button class="profile-tab is-active" role="tab" aria-selected="true" data-profile-tab="reading" type="button">Okuyorum</button>
             <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="finished" type="button">Okuduklarım</button>
-            <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="wishlist" type="button">Okuma Listem</button>
+            <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="wishlist" type="button">Okuyacaklarım</button>
             <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="abandoned" type="button">Yarım Bıraktıklarım</button>
             <button class="profile-tab" role="tab" aria-selected="false" data-profile-tab="lists" type="button">Listelerim</button>
           </div>
@@ -834,7 +865,7 @@
           <div class="profile-circles" id="profile-circles"></div>
 
           <div class="page-head page-head--small" id="profile-curricula-head" hidden>
-            <div><h2>Takip ettiğin seçkiler</h2></div>
+            <div><h2>Takip ettiğin listeler</h2></div>
           </div>
           <div class="profile-curricula" id="profile-curricula"></div>
 
@@ -887,7 +918,7 @@
         <div class="footer-top">
           <div class="footer-brand">
             <span class="footer-emblem" data-emblem aria-hidden="true"></span>
-            <span><strong>İLİM HALKASI</strong><small>birlikte ilim · birlikte hikmet</small></span>
+            <span><strong>İLİM HALKASI</strong></span>
           </div>
           <p class="footer-hadith">“Müminler birbirlerini sevmekte, birbirlerine acımakta ve birbirlerini korumakta bir vücuda benzerler.”<small>— Buhârî, Edeb 27; Müslim, Birr 66</small></p>
           <nav class="footer-links" aria-label="Alt menü">
@@ -895,10 +926,11 @@
               <p class="footer-menu-label" data-i18n="ANA AKIŞ">ANA AKIŞ</p>
               <button type="button" data-view="home">Ana Sayfa</button>
               <button type="button" data-view="library">Kütüphane</button>
+              <button type="button" data-view="my-library">Kütüphanem</button>
               <button type="button" data-view="discover">Keşfet</button>
               <button type="button" data-view="users">Kullanıcılar</button>
               <button type="button" data-view="authors">Yazarlar</button>
-              <button type="button" data-view="lists">Seçkiler</button>
+              <button type="button" data-view="lists">Listelerim</button>
             </div>
             <div class="footer-menu-group">
               <p class="footer-menu-label" data-i18n="SOSYAL">SOSYAL</p>
@@ -1263,7 +1295,6 @@
         <span class="auth-emblem" data-emblem aria-hidden="true"></span>
         <span class="auth-brand">İlim Halkası</span>
       </div>
-      <p class="auth-tagline">Birlikte ilim, birlikte hikmet.</p>
       <div class="auth-tabs" role="tablist" aria-label="Giriş veya kayıt">
         <button class="auth-tab is-active" type="button" data-auth-tab="login" role="tab" aria-selected="true" data-i18n="Giriş yap">Giriş yap</button>
         <button class="auth-tab" type="button" data-auth-tab="register" role="tab" aria-selected="false">Kayıt Ol</button>
@@ -1295,7 +1326,6 @@
         <p class="auth-error" id="register-error" hidden></p>
         <button class="btn btn-gold btn-block" type="submit">Halkaya Katıl</button>
       </form>
-      <p class="auth-foot">İlim Halkası · Birlikte ilim</p>
     </div>
   </div>
 

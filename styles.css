@@ -771,14 +771,14 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- Paylaşım kartları ---------- */
 .post {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(255,255,255,.86);
-  box-shadow: var(--shadow-sm);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   overflow: hidden;
-  transition: box-shadow .2s, transform .2s;
 }
-.post:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+.post:hover { box-shadow: none; transform: none; }
 .post-top { display: flex; align-items: center; gap: 11px; padding: 15px 18px 0; }
 .post-author { min-width: 0; flex: 1; }
 .post-author strong { display: block; font-size: 12.5px; color: var(--ink); }
@@ -828,34 +828,22 @@ a { color: inherit; text-decoration: none; }
 .follow-btn:hover { background: var(--gold); color: #fff9e8; }
 .post-body { padding: 14px 18px 4px; }
 
-/* Alıntı kartpostalı */
+/* Alıntı: tweet usulü düz metin, kutu yok */
 .quote-frame {
   position: relative;
   margin: 2px 0 10px;
-  padding: 26px 30px;
-  border: 1px solid var(--line-gold);
-  background:
-    radial-gradient(circle at 80% 0%, rgba(31,78,61,.14), transparent 45%),
-    linear-gradient(150deg, #FAF9F6, #F2EFE9);
-  text-align: center;
+  padding: 2px 0 2px 34px;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
-.quote-frame::before {
-  content: "";
-  position: absolute;
-  inset: 6px;
-  border: 1px solid rgba(166,110,56,.22);
-  pointer-events: none;
-}
-.corner { position: absolute; width: 19px; height: 19px; border-color: var(--gold); opacity: .8; }
-.corner.tl { top: 10px; left: 10px; border-top: 1.5px solid; border-left: 1.5px solid; }
-.corner.tr { top: 10px; right: 10px; border-top: 1.5px solid; border-right: 1.5px solid; }
-.corner.bl { bottom: 10px; left: 10px; border-bottom: 1.5px solid; border-left: 1.5px solid; }
-.corner.br { bottom: 10px; right: 10px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
-.quote-mark { display: block; color: var(--gold); font-family: var(--display); font-size: 34px; line-height: 1; }
+.quote-frame::before { content: none; }
+.corner { display: none; }
+.quote-mark { position: absolute; top: 0; left: 0; color: var(--gold); font-family: var(--display); font-size: 30px; line-height: 1; }
 .quote-text {
   position: relative;
-  margin: 8px auto 14px;
-  max-width: 560px;
+  margin: 6px 0 10px;
+  max-width: 620px;
   font-family: var(--serif);
   font-size: 17px;
   line-height: 1.85;
@@ -1181,12 +1169,13 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 .mini-postcard::before { content: ""; position: absolute; inset: 6px; border: 1px solid rgba(166,110,56,.25); pointer-events: none; }
 .mini-postcard p { margin: 8px 0 14px; font-family: var(--serif); font-style: italic; font-size: 13px; line-height: 1.8; color: #5C584F; }
 .mini-postcard small { color: var(--ink-faint); font-size: 10px; }
-.book-post-list { display: grid; gap: 12px; margin-top: 16px; }
+.book-post-list { display: grid; gap: 0; margin-top: 12px; }
 .book-post-card {
-  padding: 16px;
-  border: 1px solid var(--line-gold);
-  border-radius: 12px;
-  background: rgba(255,255,255,.82);
+  padding: 14px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   transition: background-color .35s ease, box-shadow .35s ease;
 }
 .book-post-card.is-highlighted { background: rgba(214,187,114,.2); box-shadow: 0 0 0 2px rgba(164,116,47,.22); }
@@ -1519,6 +1508,11 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
   position: absolute; right: 10px; bottom: 8px;
   color: var(--ink-faint); font-size: var(--meta-size); letter-spacing: .06em;
 }
+.interaction-item--comment .interaction-text { color: var(--ink); font-weight: 500; }
+.interaction-context {
+  margin: 4px 0 0; padding-left: 9px; border-left: 2px solid var(--line-gold);
+  color: var(--ink-faint); font-size: 10.5px; line-height: 1.5;
+}
 .book-request-item .admin-item-head { flex-wrap: wrap; }
 .book-request-body { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
 .book-request-body > div { min-width: 0; flex: 1; }
@@ -1688,21 +1682,23 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 .goal-edit input:focus { border-color: var(--gold); }
 .goal-edit > span { color: var(--ink-faint); font-size: 10.5px; }
 .goal-edit button { padding: 6px 12px; border: 1px solid var(--gold); border-radius: 7px; background: var(--gold); color: #FFFFFF; font-size: 10.5px; font-weight: 700; cursor: pointer; }
-.chart-periods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.chart-period { padding: 5px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink-soft); font-size: 11px; font-weight: 700; cursor: pointer; }
+.chart-periods { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+.chart-period { padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--ink-soft); font-size: 10px; font-weight: 700; cursor: pointer; }
 .chart-period:hover { border-color: var(--gold); color: var(--olive-deep); }
 .chart-period.is-active { border-color: var(--olive); background: var(--olive); color: #FFFFFF; }
-.chart-metrics { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
-.chart-chip { padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-soft); font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.chart-metrics { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 4px; }
+.chart-chip { padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-soft); font-size: 9.5px; font-weight: 700; cursor: pointer; }
 .chart-chip:hover { border-color: var(--gold); color: var(--olive-deep); }
 .chart-chip.is-active { border-color: var(--gold); background: var(--gold); color: #FFFFFF; }
-.bar-chart { display: flex; align-items: flex-end; gap: 5px; height: 170px; margin-top: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.bar-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin-top: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .bar-col { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-.chart-caption { margin: 8px 0 0; color: var(--ink-faint); font-size: 10px; text-align: right; }
-.bar-value { height: 15px; color: var(--olive); font-size: 9px; font-weight: 700; }
+.chart-caption { margin: 6px 0 0; color: var(--ink-faint); font-size: 9.5px; text-align: right; }
+.bar-value { height: 13px; color: var(--olive); font-size: 8px; font-weight: 700; }
 .bar-track { display: flex; align-items: flex-end; width: 100%; flex: 1; min-height: 0; }
-.bar-fill { display: block; width: 100%; min-height: 0; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--gold-light), var(--gold)); }
-.bar-col small { margin-top: 6px; color: var(--ink-faint); font-size: 8.5px; }
+.bar-fill { display: block; width: 100%; min-height: 0; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--gold-light), var(--gold)); }
+.bar-col small { margin-top: 5px; color: var(--ink-faint); font-size: 7.5px; }
+.karne-head--periods { align-items: baseline; font-size: 13px; letter-spacing: .12em; }
+.karne-head--periods span:last-child { font-size: 9px; letter-spacing: .14em; }
 .period-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
 .period-col { padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.55); }
 .period-col > strong { display: block; margin-bottom: 10px; font-family: var(--brand-font); font-size: 17px; color: var(--olive-deep); }
@@ -1788,7 +1784,7 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
 .review-writing > div { flex: 1; min-width: 0; }
 .review-writing small { display: block; color: var(--ink-faint); font-size: 9.5px; }
 .review-writing .stars { color: var(--gold); font-size: 12px; }
-.writing-item { padding: 14px 16px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.8); }
+.writing-item { padding: 14px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
 .writing-item strong { font-family: var(--serif); font-size: 13px; }
 .writing-item p { margin: 5px 0 0; color: var(--ink-soft); font-family: var(--serif); font-size: 12px; line-height: 1.7; }
 .writing-item .stars { display: block; margin-top: 6px; }
@@ -1867,15 +1863,15 @@ img.book-cover { display: block; padding: 0; object-fit: cover; background: #F2E
    ========================================================== */
 .auth-screen {
   position: fixed; inset: 0; z-index: 200;
-  display: grid; place-items: center; padding: 20px;
-  background: radial-gradient(circle at 50% 18%, rgba(31,78,61,.16), transparent 55%), var(--parchment);
+  display: grid; place-items: center; padding: 24px;
+  background: var(--parchment);
 }
 .auth-screen[hidden] { display: none; }
 .auth-card {
-  width: min(440px, 100%); padding: 32px 32px 24px;
-  border: 1px solid var(--line-gold); border-radius: 18px;
-  background: rgba(255,255,255,.96);
-  box-shadow: 0 24px 60px rgba(28,27,24,.18);
+  width: min(460px, 100%); padding: 40px 36px 32px;
+  border: 1px solid var(--line-gold); border-radius: 0;
+  background: rgba(255,255,255,.98);
+  box-shadow: none;
   text-align: center;
 }
 .auth-logo { width: 230px; max-width: 100%; height: auto; margin-bottom: 4px; }
@@ -3997,3 +3993,123 @@ body:not(.text-large) .writing-item p.interaction-text {
   line-height: 1.4 !important;
 }
 .profile-hero .profile-bio { font-size: 13px !important; line-height: 1.7 !important; }
+
+/* ==========================================================
+   Bu tur: Kütüphanem, listeler, yorumlar ve metin boyutu
+   ========================================================== */
+body.text-small { font-size: 13px; }
+body.text-small .post-body,
+body.text-small .review-text,
+body.text-small .quote-text,
+body.text-small .writing-item p,
+body.text-small .public-quote-text,
+body.text-small .public-review-text,
+body.text-small .overview-card p,
+body.text-small .scholar-section p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+body.text-small .post-author strong,
+body.text-small .post-author-name,
+body.text-small .writing-item strong { font-size: 12px; }
+body.text-small .post-body { padding-top: 11px; }
+
+/* Kitaplar dikey değil yatay kaydırılır. */
+.shelf-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  -ms-overflow-style: auto;
+}
+.shelf-rail .shelf-book { flex: 0 0 132px; }
+.shelf-rail--list { margin-top: 4px; }
+
+/* Kütüphanem: sıralı, sayfalanan ızgara. */
+.my-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 18px 0 4px;
+}
+.page-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.page-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--olive-deep); }
+.page-btn.is-active { border-color: var(--olive); background: var(--olive); color: #FFF8E8; }
+.page-btn:disabled { opacity: .4; cursor: default; }
+
+/* Liste gizliliği ve takip. */
+.privacy-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  vertical-align: middle;
+}
+.privacy-badge--public { background: rgba(31,78,61,.1); color: var(--olive-deep); }
+.privacy-badge--private { background: rgba(166,110,56,.14); color: var(--copper); }
+.list-privacy-btn { width: auto !important; padding: 0 8px !important; font-size: 10px !important; font-weight: 700; }
+.list-private-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+.list-create-form { flex-wrap: wrap; align-items: center; }
+.list-card-actions .btn {
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 10px;
+}
+.list-owner, .list-followers { display: block; margin-top: 6px; color: var(--ink-faint); font-size: 10px; }
+.list-followers { margin-top: 10px; }
+
+/* Yorum silme ve yorum vurgusu. */
+.comment-delete { color: var(--copper) !important; }
+.comment.is-comment-highlighted,
+.book-comment.is-comment-highlighted {
+  background: rgba(214,187,114,.28);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px rgba(164,116,47,.25);
+}
+.book-post-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.book-post-comments[hidden] { display: none; }
+.book-comment { display: flex; gap: 8px; padding: 4px 6px; }
+.book-comment > div { min-width: 0; }
+.book-comment strong { font-size: 11px; color: var(--ink); }
+.book-comment p { margin: 2px 0; font-size: 12px; color: var(--ink-soft); }
+.book-comment small { color: var(--ink-faint); font-size: 9px; }
+.book-comment-delete { margin-left: 8px; padding: 0; border: 0; background: none; font-size: 9px; font-weight: 700; }
+.book-comment--reply { margin-left: 26px; }
+.book-post-comment-toggle { padding: 2px 0; border: 0; background: none; color: var(--gold); font-size: 10px; font-weight: 700; cursor: pointer; }
+
+/* Etkileşim kartı tıklanabilir. */
+.interaction-item { cursor: pointer; }
+.interaction-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+

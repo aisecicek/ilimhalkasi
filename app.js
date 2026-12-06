@@ -98,6 +98,9 @@ const state = {
   sort: 'recent',
   openComments: new Set(),
   shelfTab: 'reading',
+  myLibraryTab: 'reading',
+  myLibraryPage: 1,
+  myLibraryPageSize: 12,
   interactionTab: 'liked',
   interactions: null,
   currentBook: null,
@@ -276,7 +279,7 @@ function applyLanguage(lang) {
   const value = lang === 'en' ? 'en' : 'tr';
   window.ILIM_LANGUAGE = value;
   document.documentElement.lang = value;
-  document.title = t('İlim Halkası · Birlikte ilim');
+  document.title = t('İlim Halkası');
   const meta = document.querySelector('meta[name="description"]');
   if (meta) meta.content = t('İlim Halkası — ilim halkaları, kitaplar ve hatıratlar için sakin bir okuma dünyası.');
   applyStaticI18n();
@@ -286,6 +289,7 @@ function applyLanguage(lang) {
 function applySettings() {
   const s = state.settings || DEFAULT_SETTINGS;
   document.body.classList.toggle('text-large', s.textSize === 'large');
+  document.body.classList.toggle('text-small', s.textSize === 'small');
   applyTheme(s.theme);
   applyLanguage(s.language);
   syncPhoneNotificationPrefs();
@@ -1080,8 +1084,10 @@ async function boot() {
 /* ---------------- Akış ---------------- */
 
 function commentHTML(comment, postId, isReply = false) {
+  const canDelete = Boolean(state.user && comment.author &&
+    (Number(comment.author.id) === Number(state.user.id) || state.user.is_admin));
   return `
-    <div class="comment">
+    <div class="comment" data-comment-id="${esc(comment.id)}">
       ${avatarHTML(comment.author)}
       <div class="comment-main">
         <div class="comment-bubble"><strong>${esc(comment.author.display_name)}</strong>${esc(comment.text)}</div>
@@ -1089,6 +1095,7 @@ function commentHTML(comment, postId, isReply = false) {
           <span>${esc(timeAgo(comment.created_at))}</span>
           <button type="button" data-act="comment-like" data-post="${postId}" data-comment="${comment.id}">${comment.liked ? '♥' : '♡'} ${comment.likes}</button>
           ${isReply ? '' : `<button type="button" data-act="reply" data-post="${postId}" data-comment="${comment.id}">${t('Cevapla')}</button>`}
+          ${canDelete ? `<button type="button" class="comment-delete" data-act="delete-comment" data-post="${postId}" data-comment="${comment.id}" title="${esc(t('Yorumu sil'))}">${t('Sil')}</button>` : ''}
         </div>
         ${comment.replies && comment.replies.length ? `<div class="replies">${comment.replies.map((r) => commentHTML(r, postId, true)).join('')}</div>` : ''}
         <form class="reply-form" data-post="${postId}" data-reply-to="${comment.id}" hidden>
@@ -1535,7 +1542,7 @@ function renderStatsView() {
       <p class="chart-caption">${esc(chart.caption)} · ${esc(metricLabel)}</p>
     </div>
     <div class="karne-card">
-      <div class="karne-head"><span>${t('ZAMAN ARALIKLARI')}</span><span>${t('HAFTALIK · AYLIK · YILLIK')}</span></div>
+      <div class="karne-head karne-head--periods"><span>${t('ZAMAN ARALIKLARI')}</span><span>${t('HAFTALIK · AYLIK · YILLIK')}</span></div>
       <div class="period-grid">
         ${periods.map((p) => `
           <div class="period-col">
@@ -1834,7 +1841,7 @@ function renderCircles() {
 
   $('#meclis-grid').innerHTML = meclisler.length
     ? meclisler.map(groupCardHTML).join('')
-    : `<p class="rail-muted">${t('Henüz bir meclisin yok. Meclisler en az 3 kişiyle kurulur; şu anda hazır meclis bulunmuyor.')}</p>`;
+    : '';
 
   renderRailCircles();
 }
@@ -1991,23 +1998,41 @@ function renderRecommendedBooks() {
 
 /* ---------------- Bildirimler ---------------- */
 
-function notificationsSeenKey() {
-  return `ilimhalkasi.notifications.${state.user?.id || 'guest'}.all`;
+function notificationsReadKey() {
+  return `ilimhalkasi.notifications.${state.user?.id || 'guest'}.read`;
 }
 
-function notificationsSeenAt() {
-  const raw = Number(localStorage.getItem(notificationsSeenKey()));
-  if (Number.isFinite(raw) && raw > 0) return raw;
-  // Duyurular ve etkinlikler ayrı tutulduğu eski sürümden geçiş:
-  // iki zaman damgasından daha yenisini başlangıç kabul et.
-  const legacy = (scope) => Number(localStorage.getItem(
-    `ilimhalkasi.notifications.${state.user?.id || 'guest'}.${scope}`,
-  )) || 0;
-  return Math.max(legacy('activity'), legacy('announcement'));
+function notificationReadIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(notificationsReadKey()) || '[]');
+    return new Set(Array.isArray(raw) ? raw.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function legacyNotificationsSeenAt() {
+  const key = (scope) => `ilimhalkasi.notifications.${state.user?.id || 'guest'}.${scope}`;
+  const direct = Number(localStorage.getItem(key('all'))) || 0;
+  return Math.max(direct, Number(localStorage.getItem(key('activity'))) || 0,
+    Number(localStorage.getItem(key('announcement'))) || 0);
+}
+
+function saveNotificationReadIds(ids) {
+  localStorage.setItem(notificationsReadKey(), JSON.stringify([...ids]));
+}
+
+function markNotificationRead(id) {
+  const ids = notificationReadIds();
+  ids.add(String(id));
+  saveNotificationReadIds(ids);
+  renderNotifications();
 }
 
 function markNotificationsSeen() {
-  localStorage.setItem(notificationsSeenKey(), String(Date.now() / 1000));
+  const ids = notificationReadIds();
+  collectNotifications().forEach((n) => ids.add(String(n.id)));
+  saveNotificationReadIds(ids);
   renderNotifications();
 }
 
@@ -2174,8 +2199,9 @@ function notificationItemHTML(n, unread) {
 function renderNotifications() {
   const allList = $('#notifications-view-list');
   const items = collectNotifications();
-  const seenAt = notificationsSeenAt();
-  const isUnread = (n) => n.ts > seenAt;
+  const readIds = notificationReadIds();
+  const legacySeen = legacyNotificationsSeenAt();
+  const isUnread = (n) => !readIds.has(String(n.id)) && !(legacySeen && n.ts <= legacySeen);
   const unread = items.filter(isUnread).length;
 
   $$('#notifications-btn .badge-count, #sidebar-notifications-btn .badge-count').forEach((badge) => {
@@ -2284,7 +2310,7 @@ function renderScholars() {
           <article class="scholar-comment">
             <div class="scholar-comment-head">
               <strong>${esc(c.author.display_name)} <small>· ${esc(timeAgo(c.created_at))}</small></strong>
-              ${isAdmin ? `<button class="admin-delete" type="button" data-delete-scholar-comment="${c.id}">${t('Yorumu sil')}</button>` : ''}
+              ${(isAdmin || (state.user && Number(c.author.id) === Number(state.user.id))) ? `<button class="admin-delete" type="button" data-delete-own-scholar-comment="${c.id}">${t('Yorumu sil')}</button>` : ''}
             </div>
             <p>${esc(c.text)}</p>
           </article>`).join('')
@@ -2603,9 +2629,22 @@ function similarBooksHTML(book) {
 
 let bookPostsRequest = 0;
 
+function bookCommentHTML(comment, isReply = false) {
+  const canDelete = Boolean(state.user && comment.author &&
+    (Number(comment.author.id) === Number(state.user.id) || state.user.is_admin));
+  return `<div class="book-comment ${isReply ? 'book-comment--reply' : ''}" data-comment-id="${esc(comment.id)}">
+    ${avatarHTML(comment.author, 'avatar--sm')}
+    <div><strong>${esc(comment.author.display_name)}</strong><p>${esc(comment.text)}</p>
+    <small>${esc(timeAgo(comment.created_at))}</small>
+    ${canDelete ? `<button class="comment-delete book-comment-delete" type="button" data-book-comment-delete="${esc(comment.id)}">${t('Sil')}</button>` : ''}</div>
+  </div>`;
+}
+
 function bookPostHTML(post) {
   const isReview = post.type === 'review';
   const author = post.author || {};
+  const comments = post.comments || [];
+  const commentTotal = comments.reduce((n, c) => n + 1 + ((c.replies || []).length), 0);
   return `
     <article class="book-post-card ${isReview ? 'is-review' : 'is-quote'}" data-post-id="${esc(post.id)}">
       <div class="book-post-head">
@@ -2620,7 +2659,11 @@ function bookPostHTML(post) {
       <div class="book-post-foot">
         <span>♥ ${Number(post.likes) || 0}</span>
         <span>★ ${Number(post.favorites) || 0}</span>
+        ${commentTotal ? `<button class="book-post-comment-toggle" type="button" data-book-comment-toggle="${esc(post.id)}" aria-expanded="false">❍ ${commentTotal} ${t('yorum')}</button>` : ''}
       </div>
+      ${commentTotal ? `<div class="book-post-comments" data-book-comment-panel="${esc(post.id)}" hidden>
+        ${comments.map((c) => bookCommentHTML(c) + (c.replies || []).map((r) => bookCommentHTML(r, true)).join('')).join('')}
+      </div>` : ''}
     </article>`;
 }
 
@@ -2789,28 +2832,47 @@ function shelfBook(entry) {
     </div>`;
 }
 
-function listCardHTML(list) {
+function listPrivacyLabel(list) {
+  return list.is_private ? t('Özel') : t('Genel');
+}
+
+function listCardHTML(list, options = {}) {
+  const own = options.own !== false;
   const id = Number(list.id);
+  const books = list.books || [];
   const renameLabel = esc(t('Listeyi yeniden adlandır'));
   const deleteLabel = esc(t('Listeyi sil'));
+  const followerCount = Number(list.followers || 0);
+  const followBtn = own ? '' : `
+    <button class="btn btn-compact ${list.following ? 'btn-following' : 'btn-gold'}" type="button"
+      data-follow-list="${esc(list.id)}" aria-pressed="${list.following ? 'true' : 'false'}">${list.following ? t('Takipten çık') : t('Takip et')}</button>`;
+  const owner = (!own && list.owner)
+    ? `<small class="list-owner">${esc(list.owner.display_name)}</small>` : '';
   return `<article class="list-card" data-list-id="${esc(list.id)}">
     <div class="list-card-head">
-      <h3>${esc(list.name)} <small>${list.books.length} ${t('kitap')}</small></h3>
+      <h3>${esc(list.name)} <small>${books.length} ${t('kitap')}</small>
+        <span class="privacy-badge ${list.is_private ? 'privacy-badge--private' : 'privacy-badge--public'}">${listPrivacyLabel(list)}</span>
+      </h3>
       <div class="list-card-actions">
-        <button type="button" data-rename-list="${esc(list.id)}" aria-label="${renameLabel}" title="${renameLabel}">✎</button>
-        <button type="button" data-delete-list="${esc(list.id)}" aria-label="${deleteLabel}" title="${deleteLabel}">×</button>
+        ${own ? `
+          <button type="button" class="list-privacy-btn" data-toggle-list-privacy="${esc(list.id)}"
+            aria-pressed="${list.is_private ? 'true' : 'false'}" title="${esc(t('Gizliliği değiştir'))}">${listPrivacyLabel(list)}</button>
+          <button type="button" data-rename-list="${esc(list.id)}" aria-label="${renameLabel}" title="${renameLabel}">✎</button>
+          <button type="button" data-delete-list="${esc(list.id)}" aria-label="${deleteLabel}" title="${deleteLabel}">×</button>` : followBtn}
       </div>
     </div>
+    ${owner}
     ${state.renamingListId === id ? `<form class="list-rename-form" data-list-rename="${esc(list.id)}">
       <input type="text" name="name" value="${esc(list.name)}" maxlength="80" aria-label="${esc(t('Yeni liste adı'))}" required />
       <button type="submit">${esc(t('Kaydet'))}</button>
     </form>` : ''}
-    ${list.books.length ? `<div class="shelf-grid">${list.books.map((b) => `
+    ${books.length ? `<div class="shelf-rail shelf-rail--list">${books.map((b) => `
       <div class="shelf-book" data-detail-book="${esc(b.id)}" title="${t('Kitap sayfasını aç')}">
         ${bookCoverHTML(b)}
         <strong>${esc(b.title)}</strong><small>${esc(b.author)}</small>
       </div>`).join('')}</div>`
       : `<p class="rail-muted">${t('Bu liste henüz boş.')}</p>`}
+    ${!own && followerCount ? `<small class="list-followers">${t('{n} kişi takip ediyor', { n: followerCount })}</small>` : ''}
   </article>`;
 }
 
@@ -2818,22 +2880,51 @@ function listCreateFormHTML() {
   const label = esc(t('Liste adı'));
   return `<form class="list-create-form" data-list-create>
     <input type="text" class="list-name-input" placeholder="${label}" aria-label="${label}" maxlength="80" />
+    <label class="list-private-check"><input type="checkbox" name="is_private" /> ${esc(t('Özel liste'))}</label>
     <button class="btn btn-gold btn-sm" type="submit">${esc(t('Yeni liste'))}</button>
   </form>`;
 }
 
 function renderShelfPanel() {
+  const host = $('#shelf-panel');
+  if (!host || !state.data) return;
   if (state.shelfTab === 'lists') {
     const lists = state.data.lists || [];
-    $('#shelf-panel').innerHTML = listCreateFormHTML() + (lists.length
-      ? `<div class="profile-lists">${lists.map(listCardHTML).join('')}</div>`
-      : `<div class="shelf-empty">${esc(t('Henüz listen yok. Yukarıdan yeni bir liste oluşturabilirsin.'))}</div>`);
+    host.innerHTML = listCreateFormHTML() + (lists.length
+      ? `<div class="profile-lists">${lists.map((l) => listCardHTML(l, { own: true })).join('')}</div>`
+      : '');
     return;
   }
   const list = state.data.shelf.filter((s) => s.status === state.shelfTab);
-  $('#shelf-panel').innerHTML = list.length
-    ? `<div class="shelf-grid">${list.map(shelfBook).join('')}</div>`
-    : `<div class="shelf-empty">${t('Eser bulunamadı. Kütüphaneden ilginizi çeken bir eser seçerek başlayabilirsiniz.')}</div>`;
+  host.innerHTML = list.length
+    ? `<div class="shelf-rail">${list.map(shelfBook).join('')}</div>`
+    : '';
+}
+
+function renderMyLibrary() {
+  const panel = $('#my-library-panel');
+  if (!panel || !state.data) return;
+  const tab = state.myLibraryTab;
+  const entries = (state.data.shelf || []).filter((s) => s.status === tab);
+  const size = state.myLibraryPageSize;
+  const pages = Math.max(1, Math.ceil(entries.length / size));
+  state.myLibraryPage = Math.min(Math.max(1, state.myLibraryPage), pages);
+  const start = (state.myLibraryPage - 1) * size;
+  const slice = entries.slice(start, start + size);
+  panel.innerHTML = slice.length ? slice.map(shelfBook).join('') : '';
+  $$('[data-my-library-tab]').forEach((btn) => {
+    const active = btn.dataset.myLibraryTab === tab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const nav = $('#my-library-pagination');
+  if (!nav) return;
+  nav.innerHTML = pages > 1 ? `
+    <button type="button" class="page-btn" data-library-page="${state.myLibraryPage - 1}" ${state.myLibraryPage <= 1 ? 'disabled' : ''} aria-label="${esc(t('Önceki sayfa'))}">‹</button>
+    ${Array.from({ length: pages }, (_, i) => i + 1).map((n) => `
+      <button type="button" class="page-btn ${n === state.myLibraryPage ? 'is-active' : ''}" data-library-page="${n}" aria-current="${n === state.myLibraryPage ? 'page' : 'false'}">${n}</button>`).join('')}
+    <button type="button" class="page-btn" data-library-page="${state.myLibraryPage + 1}" ${state.myLibraryPage >= pages ? 'disabled' : ''} aria-label="${esc(t('Sonraki sayfa'))}">›</button>` : '';
 }
 
 function bookKeyForTitle(title) {
@@ -2843,16 +2934,25 @@ function bookKeyForTitle(title) {
 
 function interactionCardHTML(post) {
   const key = bookKeyForTitle(post.book);
-  const text = String(post.text || '');
-  const snippet = text.length > 180 ? `${text.slice(0, 180)}…` : text;
-  return `<article class="writing-item interaction-item">
+  const isComment = Number(post.comment_id || 0) > 0;
+  const shownText = String((isComment ? post.comment_text : post.text) || '');
+  const snippet = shownText.length > 180 ? `${shownText.slice(0, 180)}…` : shownText;
+  const postSnippet = String(post.text || '');
+  const postExcerpt = postSnippet.length > 90 ? `${postSnippet.slice(0, 90)}…` : postSnippet;
+  const commentId = Number(post.comment_id || 0);
+  const kindLabel = isComment ? t('Yorumun')
+    : post.type === 'quote' ? t('Alıntı') : t('İnceleme');
+  return `<article class="writing-item interaction-item ${isComment ? 'interaction-item--comment' : ''}" role="button" tabindex="0"
+      data-interaction-post="${esc(post.id)}" data-interaction-book="${esc(key)}" data-interaction-comment="${commentId}"
+      title="${esc(t('Paylaşımı aç'))}">
     <button class="public-cover-link" type="button" data-global-book="${esc(key)}" title="${esc(t('Kitap detayını aç'))}">${bookCoverHTML({ title: post.book, cover: post.cover })}</button>
     <div>
       <button class="public-book-link" type="button" data-global-book="${esc(key)}">${esc(post.book)}</button>
       <small>${esc(post.writer || '')} · ${esc(timeAgo(post.created_at))}</small>
       <p class="interaction-text">${esc(snippet)}</p>
+      ${isComment && postExcerpt ? `<p class="interaction-context">${esc(t('Yorum yaptığın paylaşım:'))} ${esc(postExcerpt)}</p>` : ''}
     </div>
-    <span class="interaction-kind">${post.type === 'quote' ? t('Alıntı') : t('İnceleme')}</span>
+    <span class="interaction-kind">${kindLabel}</span>
   </article>`;
 }
 
@@ -2917,22 +3017,14 @@ function renderBookRequests() {
 }
 
 function renderProfileCurricula() {
-  const list = (state.data?.curricula || []).filter((c) => c.followed);
+  const list = state.data?.followed_lists || [];
   const head = $('#profile-curricula-head');
   const host = $('#profile-curricula');
   if (head) head.hidden = !list.length;
   if (!host) return;
-  host.innerHTML = list.length ? `<div class="profile-curricula-grid">${list.map((c) => `
-    <button class="profile-curriculum" type="button" data-view="lists">
-      <span class="selection-kind">${t('SEÇKİ')}</span>
-      <strong>${esc(c.title)} <span class="status-badge" data-status="approved">${t('Takip ediliyor')}</span></strong>
-      <small>${esc(t('{done} / {total} eser', {
-        done: c.progress?.completed || 0, total: c.progress?.total || 0
-      }))} · %${Number(c.progress?.pct) || 0}</small>
-      <span class="tesbih-progress" aria-label="%${Number(c.progress?.pct) || 0}">
-        ${Array.from({ length: 5 }, (_, i) => `<span class="${i < Math.round((Number(c.progress?.pct) || 0) / 20) ? 'is-on' : ''}"></span>`).join('')}
-      </span>
-    </button>`).join('')}</div>` : '';
+  host.innerHTML = list.length
+    ? `<div class="profile-lists">${list.map((l) => listCardHTML(l, { own: false })).join('')}</div>`
+    : '';
 }
 
 const CURRICULUM_STATUS_OPTIONS = [
@@ -3007,6 +3099,7 @@ function renderAll() {
   renderReviews();
   selectJournalTab(state.journalTab);
   renderShelfPanel();
+  renderMyLibrary();
   renderInteractions();
   renderBookRequests();
   renderProfileCurricula();
@@ -3059,12 +3152,21 @@ function renderDiscoverSections() {
 }
 
 function renderListsView() {
-  const curricula = state.data?.curricula || [];
-  const currHost = $('#list-curricula');
-  if (currHost) {
-    currHost.innerHTML = curricula.length
-      ? curricula.map(curriculumCardHTML).join('')
-      : `<div class="shelf-empty">${t('Henüz rehber seçkisi yok.')}</div>`;
+  const ownHost = $('#my-lists');
+  const followedHost = $('#followed-lists');
+  const head = $('#followed-lists-head');
+  const lists = state.data?.lists || [];
+  const followed = state.data?.followed_lists || [];
+  if (ownHost) {
+    ownHost.innerHTML = listCreateFormHTML() + (lists.length
+      ? `<div class="profile-lists">${lists.map((l) => listCardHTML(l, { own: true })).join('')}</div>`
+      : '');
+  }
+  if (head) head.hidden = !followed.length;
+  if (followedHost) {
+    followedHost.innerHTML = followed.length
+      ? `<div class="profile-lists">${followed.map((l) => listCardHTML(l, { own: false })).join('')}</div>`
+      : '';
   }
 }
 
@@ -3211,7 +3313,7 @@ function switchView(name, skipHistory = false) {
     toast(t('Yönetim paneli yalnızca yöneticiye açık'));
     return;
   }
-  const memberViews = new Set(['profile', 'journal', 'stats', 'notifications', 'messages', 'settings', 'support']);
+  const memberViews = new Set(['profile', 'my-library', 'journal', 'stats', 'notifications', 'messages', 'settings', 'support']);
   if (!state.user && memberViews.has(name)) {
     requestAccount();
     switchView('home', true);
@@ -3234,6 +3336,7 @@ function switchView(name, skipHistory = false) {
     'notifications': '',
     'book': 'profile',
     'library': 'profile',
+    'my-library': 'profile',
     'public-profile': 'discover',
     'curricula': 'discover',
     'journal': 'profile',
@@ -3264,6 +3367,7 @@ function switchView(name, skipHistory = false) {
   }
   if (name === 'discover') renderDiscoverSections();
   if (name === 'lists') renderListsView();
+  if (name === 'my-library') renderMyLibrary();
   if (name === 'stats') renderStatsView();
   if (name === 'authors') loadCatalogAuthors();
   $('.sidebar').classList.remove('is-open');
@@ -3815,21 +3919,57 @@ $('.feed-controls .tabs')?.addEventListener('click', (e) => {
 $$('[data-community-tab]').forEach((tab) => tab.addEventListener('click', () => selectCommunityTab(tab.dataset.communityTab)));
 $$('[data-journal-tab]').forEach((tab) => tab.addEventListener('click', () => selectJournalTab(tab.dataset.journalTab)));
 
-async function openPostFromNotification(postId, bookTitle) {
+async function waitForElement(finder, timeout = 8000, interval = 150) {
+  const deadline = Date.now() + timeout;
+  let el = finder();
+  while (!el && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, interval));
+    el = finder();
+  }
+  return el;
+}
+
+function revealElement(el, instant = false) {
+  if (!el) return;
+  try { el.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'center' }); } catch (_) { /* yoksay */ }
+  // Bazı yerleşimlerde yumuşak kaydırma tamamlanmaz; hedef hâlâ görünür
+  // alanın dışındaysa belge elemanı üzerinden anında ortala.
+  if (!instant) return;
+  const rect = el.getBoundingClientRect();
+  if (rect.top < 0 || rect.bottom > window.innerHeight) {
+    const scroller = document.scrollingElement || document.documentElement;
+    if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + rect.top - window.innerHeight / 3);
+    }
+  }
+}
+
+async function openPostFromNotification(postId, bookTitle, commentId = 0) {
   const key = bookTitle ? (bookKeyForTitle(bookTitle) || bookTitle) : '';
   if (!key) return;
   await openBook(key);
   $('.detail-tab[data-detail-tab="posts"]')?.click();
-  const find = () => document.querySelector(`#book-posts [data-post-id="${postId}"]`);
-  let el = find();
-  const deadline = Date.now() + 8000;
-  while (!el && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    el = find();
-  }
+  const el = await waitForElement(() => document.querySelector(`#book-posts [data-post-id="${postId}"]`));
   if (!el) { toast(t('Paylaşım bulunamadı')); return; }
+  if (commentId) {
+    const panel = el.querySelector('[data-book-comment-panel]');
+    const toggle = el.querySelector('[data-book-comment-toggle]');
+    if (panel) {
+      panel.hidden = false;
+      toggle?.setAttribute('aria-expanded', 'true');
+    }
+    const target = await waitForElement(() => el.querySelector(`[data-comment-id="${commentId}"]`), 4000);
+    if (target) {
+      target.classList.add('is-comment-highlighted');
+      revealElement(target);
+      // Görseller/yerleşim yerleştikten sonra hedef kaymış olabilir; tekrar ortala.
+      setTimeout(() => revealElement(target, true), 600);
+      setTimeout(() => target.classList.remove('is-comment-highlighted'), 5000);
+    }
+  } else {
+    revealElement(el);
+  }
   el.classList.add('is-highlighted');
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   setTimeout(() => el.classList.remove('is-highlighted'), 2600);
 }
 
@@ -3935,6 +4075,18 @@ $('#refresh-feed').addEventListener('click', async () => { await refresh(); toas
     comment.liked = result.active;
     comment.likes = result.count;
     btn.textContent = `${result.active ? '♥' : '♡'} ${result.count}`;
+    return;
+  }
+
+  if (act === 'delete-comment') {
+    if (!window.confirm(t('Yorum silinsin mi?'))) return;
+    try {
+      await api(`/api/comments/${btn.dataset.comment}/delete`, { method: 'POST', body: {} });
+      await refresh();
+      toast(t('Yorum silindi'));
+    } catch (error) {
+      toast(error.message);
+    }
     return;
   }
 
@@ -4476,6 +4628,74 @@ $('#shelf-panel').addEventListener('click', (e) => {
   const card = e.target.closest('[data-detail-book]');
   if (card) openBook(card.dataset.detailBook);
 });
+$('#my-library-panel')?.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-detail-book]');
+  if (card) openBook(card.dataset.detailBook);
+});
+['#my-lists', '#followed-lists', '#profile-curricula', '#public-lists'].forEach((sel) => {
+  $(sel)?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-detail-book]');
+    if (card) openBook(card.dataset.detailBook);
+  });
+});
+
+$('#book-posts')?.addEventListener('click', async (e) => {
+  const remove = e.target.closest('[data-book-comment-delete]');
+  if (remove) {
+    if (!window.confirm(t('Yorum silinsin mi?'))) return;
+    try {
+      await api(`/api/comments/${remove.dataset.bookCommentDelete}/delete`, {
+        method: 'POST', body: {}
+      });
+      await refresh();
+      toast(t('Yorum silindi'));
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
+  const toggle = e.target.closest('[data-book-comment-toggle]');
+  if (!toggle) return;
+  const card = toggle.closest('.book-post-card');
+  const panel = card?.querySelector('[data-book-comment-panel]');
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  toggle.setAttribute('aria-expanded', String(!panel.hidden));
+});
+
+function openInteractionCard(card) {
+  if (!card) return;
+  openPostFromNotification(
+    Number(card.dataset.interactionPost),
+    card.dataset.interactionBook,
+    Number(card.dataset.interactionComment) || 0
+  );
+}
+
+$('#interaction-panel')?.addEventListener('click', (e) => {
+  if (e.target.closest('[data-global-book]')) return;
+  openInteractionCard(e.target.closest('[data-interaction-post]'));
+});
+$('#interaction-panel')?.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('[data-interaction-post]');
+  if (!card) return;
+  e.preventDefault();
+  openInteractionCard(card);
+});
+
+/* Kütüphanem sekmeleri ve sayfalama */
+$$('[data-my-library-tab]').forEach((tab) => tab.addEventListener('click', () => {
+  state.myLibraryTab = tab.dataset.myLibraryTab;
+  state.myLibraryPage = 1;
+  renderMyLibrary();
+}));
+$('#my-library-pagination')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-library-page]');
+  if (!btn || btn.disabled) return;
+  state.myLibraryPage = Number(btn.dataset.libraryPage) || 1;
+  renderMyLibrary();
+});
 
 /* Profil sekmeleri */
 $$('[data-profile-tab]').forEach((tab) => tab.addEventListener('click', () => {
@@ -4507,7 +4727,8 @@ document.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    await api('/api/lists', { method: 'POST', body: { name } });
+    const isPrivate = form.querySelector('input[name="is_private"]')?.checked ? 1 : 0;
+    await api('/api/lists', { method: 'POST', body: { name, is_private: isPrivate } });
     if (input) input.value = '';
     await refresh();
     toast(t('“{name}” listesi oluşturuldu ✧', { name }));
@@ -4516,19 +4737,32 @@ document.addEventListener('submit', async (e) => {
   }
 });
 
-/* Liste yeniden adlandırma ve silme */
+/* Liste yeniden adlandırma, silme, gizlilik ve takip */
 document.addEventListener('click', (e) => {
   const rename = e.target.closest('[data-rename-list]');
   if (rename) {
     e.preventDefault();
     state.renamingListId = Number(rename.dataset.renameList);
     renderShelfPanel();
+    renderListsView();
     return;
   }
   const remove = e.target.closest('[data-delete-list]');
   if (remove) {
     e.preventDefault();
     deleteList(Number(remove.dataset.deleteList));
+    return;
+  }
+  const privacy = e.target.closest('[data-toggle-list-privacy]');
+  if (privacy) {
+    e.preventDefault();
+    toggleListPrivacy(Number(privacy.dataset.toggleListPrivacy));
+    return;
+  }
+  const follow = e.target.closest('[data-follow-list]');
+  if (follow) {
+    e.preventDefault();
+    followList(Number(follow.dataset.followList));
   }
 });
 
@@ -4560,6 +4794,42 @@ async function deleteList(id) {
     if (state.renamingListId === id) state.renamingListId = null;
     await refresh();
     toast(t('Liste silindi'));
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function toggleListPrivacy(id) {
+  const list = (state.data?.lists || []).find((l) => Number(l.id) === id);
+  if (!list) return;
+  const next = !list.is_private;
+  try {
+    await api('/api/lists/update', {
+      method: 'POST',
+      body: { list_id: id, is_private: next ? 1 : 0 }
+    });
+    await refresh();
+    toast(next ? t('Liste özel yapıldı') : t('Liste genel yapıldı'));
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function followList(id) {
+  if (!requestAccount(t('Liste takip etmek'))) return;
+  try {
+    const result = await api(`/api/lists/${id}/follow`, { method: 'POST', body: {} });
+    await refresh();
+    renderListsView();
+    renderProfileCurricula();
+    if (state.publicProfile?.id) {
+      try {
+        const fresh = await api(`/api/users/${state.publicProfile.id}`);
+        state.publicProfile = fresh.user || fresh;
+        renderPublicProfile();
+      } catch { /* profil yenilenemezse liste görünümü yeterli */ }
+    }
+    toast(result.active ? t('Liste takip ediliyor') : t('Takip bırakıldı'));
   } catch (error) {
     toast(error.message);
   }
@@ -4885,6 +5155,22 @@ $('#author-detail')?.addEventListener('click', (e) => {
   if (book) openBook(book.dataset.detailBook || book.dataset.book);
 });
 
+$('#scholar-detail')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-delete-own-scholar-comment]');
+  if (!btn) return;
+  if (!window.confirm(t('Yorum silinsin mi?'))) return;
+  try {
+    await api(`/api/scholar-comments/${btn.dataset.deleteOwnScholarComment}/delete`, {
+      method: 'POST', body: {}
+    });
+    await refresh();
+    renderScholars();
+    toast(t('Yorum silindi'));
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
 $('[data-community-jump="meclis"]')?.addEventListener('click', () => selectCommunityTab('meclis'));
 
 /* Şikayet ve talepler */
@@ -5170,7 +5456,7 @@ function renderPublicProfile() {
     : canMessage ? '' : t('Mesaj göndermek için karşılıklı takip etmen gerekir');
   $('#public-block-btn').textContent = user.blocked ? t('Engeli kaldır') : t('Engelle');
 
-  $('#public-shelf').innerHTML = (user.shelf || []).length ? user.shelf.map((item) => {
+  $('#public-shelf').innerHTML = (user.shelf || []).map((item) => {
     const progress = shelfProgress(item);
     const { pct } = progress;
     let detail = esc(t(shelfStatusLabels[item.status] || item.status));
@@ -5187,7 +5473,17 @@ function renderPublicProfile() {
       ${item.rating ? `<span class="stars">${'★'.repeat(Number(item.rating))}${'☆'.repeat(5 - Number(item.rating))}</span>` : ''}
       ${bar}
     </button>`;
-  }).join('') : `<div class="shelf-empty">${t('Eser bulunamadı. Kütüphaneden ilginizi çeken bir eser seçerek başlayabilirsiniz.')}</div>`;
+  }).join('');
+
+  const publicLists = user.lists || [];
+  const listsHead = $('#public-lists-head');
+  const listsHost = $('#public-lists');
+  if (listsHead) listsHead.hidden = !publicLists.length;
+  if (listsHost) {
+    listsHost.innerHTML = publicLists.length
+      ? `<div class="profile-lists">${publicLists.map((l) => listCardHTML(l, { own: false })).join('')}</div>`
+      : '';
+  }
 
   const posts = user.posts || [];
   $('#public-posts').innerHTML = posts.length
@@ -5601,7 +5897,6 @@ $$('[data-setting]').forEach((el) => el.addEventListener('change', () => {
   if (key === 'language' && state.data) renderAll();
   if (key === 'yearlyGoal' && state.data) { renderIdentity(); renderStatsView(); }
 }));
-$('#settings-save')?.addEventListener('click', () => saveSettings());
 $('#settings-reset')?.addEventListener('click', () => {
   state.settings = { ...DEFAULT_SETTINGS, yearlyGoals: {} };
   saveSettings(t('Varsayılan tercihler geri yüklendi'));

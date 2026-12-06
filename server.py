@@ -294,6 +294,7 @@ CREATE TABLE IF NOT EXISTS book_lists (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name       TEXT NOT NULL,
+  is_private INTEGER NOT NULL DEFAULT 0,
   created_at REAL NOT NULL,
   UNIQUE (user_id, name)
 );
@@ -303,6 +304,14 @@ CREATE TABLE IF NOT EXISTS book_list_items (
   book_id    INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
   created_at REAL NOT NULL,
   PRIMARY KEY (list_id, book_id)
+);
+
+-- Başka kullanıcıların genel listelerini takip etme.
+CREATE TABLE IF NOT EXISTS list_follows (
+  list_id    INTEGER NOT NULL REFERENCES book_lists(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at REAL NOT NULL,
+  PRIMARY KEY (list_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS user_meta (
@@ -1858,6 +1867,17 @@ def init_db() -> None:
         "CREATE TABLE IF NOT EXISTS deleted_posts ("
         "id INTEGER PRIMARY KEY, deleted_at REAL NOT NULL)"
     )
+    # Listeler: gizlilik sütunu ve takip tablosu eski veritabanlarına eklenir.
+    list_columns = {row[1] for row in conn.execute("PRAGMA table_info(book_lists)")}
+    if "is_private" not in list_columns:
+        conn.execute("ALTER TABLE book_lists ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS list_follows ("
+        "list_id INTEGER NOT NULL REFERENCES book_lists(id) ON DELETE CASCADE,"
+        "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+        "created_at REAL NOT NULL,"
+        "PRIMARY KEY (list_id, user_id))"
+    )
     if conn.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0:
         seed(conn)
     enrich_curated_books(conn)
@@ -2814,6 +2834,46 @@ def recent_public_books(conn: sqlite3.Connection, uid: int, limit: int = 4) -> l
     return items[:limit]
 
 
+def list_books(conn: sqlite3.Connection, list_id: int) -> list[dict]:
+    return [dict(b) for b in conn.execute(
+        "SELECT b.* FROM book_list_items li JOIN books b ON b.id=li.book_id "
+        "WHERE li.list_id=? AND b.hidden=0 ORDER BY li.created_at DESC", (list_id,)
+    )]
+
+
+def serialize_book_list(conn: sqlite3.Connection, viewer_id: int, row: sqlite3.Row,
+                        with_books: bool = True) -> dict:
+    owner = author_of(conn, row["user_id"])
+    followers = conn.execute(
+        "SELECT COUNT(*) FROM list_follows WHERE list_id=?", (row["id"],)
+    ).fetchone()[0]
+    following = bool(viewer_id) and conn.execute(
+        "SELECT 1 FROM list_follows WHERE list_id=? AND user_id=?", (row["id"], viewer_id)
+    ).fetchone() is not None
+    data = {
+        "id": row["id"],
+        "name": row["name"],
+        "is_private": bool(row["is_private"]) if "is_private" in row.keys() else False,
+        "owner": {"id": owner.get("id"), "display_name": owner.get("display_name"),
+                  "username": owner.get("username"), "avatar": owner.get("avatar")},
+        "followers": followers,
+        "following": following,
+    }
+    if with_books:
+        data["books"] = list_books(conn, row["id"])
+    return data
+
+
+def followed_book_lists(conn: sqlite3.Connection, viewer_id: int) -> list[dict]:
+    """Viewer'ın takip ettiği, başkalarına ait genel listeler."""
+    rows = conn.execute(
+        "SELECT bl.* FROM list_follows lf JOIN book_lists bl ON bl.id=lf.list_id "
+        "WHERE lf.user_id=? AND bl.is_private=0 AND bl.user_id<>? "
+        "ORDER BY lf.created_at DESC", (viewer_id, viewer_id)
+    ).fetchall()
+    return [serialize_book_list(conn, viewer_id, row) for row in rows]
+
+
 def serialize_public_profile(conn: sqlite3.Connection, viewer_id: int, row: sqlite3.Row) -> dict:
     data = public_user_state(conn, viewer_id, row)
     created = row["created_at"] if "created_at" in row.keys() else 0
@@ -2832,6 +2892,12 @@ def serialize_public_profile(conn: sqlite3.Connection, viewer_id: int, row: sqli
     data["stats"]["finished_books"] = finished
     # Başka profilde kütüphane kalabalık olmasın: yalnızca son etkileşilen 4 kitap.
     data["shelf"] = recent_public_books(conn, row["id"])
+    # Yalnızca genel listeler başkalarının profilinde görünür; özel listeler sahibine kalır.
+    data["lists"] = [serialize_book_list(conn, viewer_id, r)
+                     for r in conn.execute(
+                         "SELECT * FROM book_lists WHERE user_id=? AND is_private=0 ORDER BY name",
+                         (row["id"],)
+                     )]
     data["posts"] = [serialize_post(conn, p, viewer_id) for p in conn.execute(
         "SELECT * FROM posts WHERE user_id=? ORDER BY created_at DESC, id DESC", (row["id"],)
     )]
@@ -3158,15 +3224,10 @@ def build_bootstrap(conn: sqlite3.Connection, user_id: int | None) -> dict:
             "SELECT * FROM user_reports WHERE reporter_id=? ORDER BY created_at DESC", (user_id,)
         )
     ]
-    lists = []
-    for row in conn.execute(
+    lists = [serialize_book_list(conn, user_id, row) for row in conn.execute(
         "SELECT * FROM book_lists WHERE user_id=? ORDER BY name", (user_id,)
-    ):
-        items = [dict(b) for b in conn.execute(
-            "SELECT b.* FROM book_list_items li JOIN books b ON b.id=li.book_id "
-            "WHERE li.list_id=? AND b.hidden=0 ORDER BY li.created_at DESC", (row["id"],)
-        )]
-        lists.append({"id": row["id"], "name": row["name"], "books": items})
+    )]
+    followed_lists = followed_book_lists(conn, user_id) if user_id else []
     report_targets = [
         user_public(u) for u in conn.execute(
             "SELECT * FROM users WHERE id<>? AND is_community=0 AND is_admin=0 AND blocked=0 ORDER BY display_name",
@@ -3190,6 +3251,7 @@ def build_bootstrap(conn: sqlite3.Connection, user_id: int | None) -> dict:
         "ownPosts": [serialize_post(conn, p, user_id) for p in own_posts],
         "shelf": shelf_data,
         "lists": lists,
+        "followed_lists": followed_lists,
         "book_requests": [serialize_book_request(conn, r) for r in conn.execute(
             "SELECT * FROM book_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 50", (user_id,)
         )],
@@ -4055,6 +4117,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.update_list(uid, body)
         if path == "/api/lists/delete":
             return self.delete_list(uid, body)
+        match = re.fullmatch(r"/api/lists/(\d+)/follow", path)
+        if match:
+            return self.toggle_list_follow(uid, int(match.group(1)))
         if path == "/api/debates":
             return self.create_debate(uid, body)
         if path == "/api/chat":
@@ -4136,6 +4201,12 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r"/api/comments/(\d+)/like", path)
         if match:
             return self.toggle_comment_like(uid, int(match.group(1)))
+        match = re.fullmatch(r"/api/comments/(\d+)/delete", path)
+        if match:
+            return self.delete_own_comment(uid, "post", int(match.group(1)))
+        match = re.fullmatch(r"/api/scholar-comments/(\d+)/delete", path)
+        if match:
+            return self.delete_own_comment(uid, "scholar", int(match.group(1)))
         match = re.fullmatch(r"/api/notes/(\d+)/share", path)
         if match:
             return self.share_note(uid, int(match.group(1)))
@@ -4767,14 +4838,25 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT p.* FROM post_favorites f JOIN posts p ON p.id=f.post_id "
                     "WHERE f.user_id=? ORDER BY p.created_at DESC LIMIT 100"
                 ),
-                "commented": (
-                    "SELECT DISTINCT p.* FROM comments c JOIN posts p ON p.id=c.post_id "
-                    "WHERE c.user_id=? ORDER BY p.created_at DESC LIMIT 100"
-                ),
             }
             result = {}
             for key, sql in groups.items():
                 result[key] = [serialize_post(conn, row, uid) for row in conn.execute(sql, (uid,))]
+            # Yorumlananlarda tıklanınca doğrudan ilgili yorum açılsın diye kimlik
+            # ve yorum metni eklenir; kart, paylaşım metni yerine kendi yorumunu gösterir.
+            result["commented"] = []
+            for row in conn.execute(
+                "SELECT p.*, (SELECT c.id FROM comments c WHERE c.post_id=p.id AND c.user_id=? "
+                "ORDER BY c.created_at DESC LIMIT 1) AS my_comment_id, "
+                "(SELECT c.text FROM comments c WHERE c.post_id=p.id AND c.user_id=? "
+                "ORDER BY c.created_at DESC LIMIT 1) AS my_comment_text FROM posts p "
+                "WHERE EXISTS (SELECT 1 FROM comments c WHERE c.post_id=p.id AND c.user_id=?) "
+                "ORDER BY p.created_at DESC LIMIT 100", (uid, uid, uid)
+            ):
+                post = serialize_post(conn, row, uid)
+                post["comment_id"] = row["my_comment_id"]
+                post["comment_text"] = row["my_comment_text"] or ""
+                result["commented"].append(post)
             return self.send_json(result)
         finally:
             conn.close()
@@ -4900,6 +4982,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def create_list(self, uid: int, body: dict) -> None:
         name = str(body.get("name", "")).strip()[:80]
+        is_private = 1 if body.get("is_private") else 0
         if not name:
             return self.send_json({"error": "Liste adı gerekli"}, 400)
         conn = connect()
@@ -4909,12 +4992,12 @@ class Handler(BaseHTTPRequestHandler):
             ).fetchone()
             if not row:
                 cur = conn.execute(
-                    "INSERT INTO book_lists (user_id,name,created_at) VALUES (?,?,?)",
-                    (uid, name, now()),
+                    "INSERT INTO book_lists (user_id,name,is_private,created_at) VALUES (?,?,?,?)",
+                    (uid, name, is_private, now()),
                 )
                 row = conn.execute("SELECT * FROM book_lists WHERE id=?", (cur.lastrowid,)).fetchone()
                 conn.commit()
-            return self.send_json({"list": {"id": row["id"], "name": row["name"], "books": []}})
+            return self.send_json({"list": serialize_book_list(conn, uid, row)})
         finally:
             conn.close()
 
@@ -4923,24 +5006,64 @@ class Handler(BaseHTTPRequestHandler):
             list_id = int(body.get("list_id", 0))
         except (ValueError, TypeError):
             return self.send_json({"error": "Geçersiz liste"}, 400)
-        name = str(body.get("name", "")).strip()[:80]
-        if not name:
-            return self.send_json({"error": "Liste adı gerekli"}, 400)
         conn = connect()
         try:
             row = conn.execute(
-                "SELECT id FROM book_lists WHERE id=? AND user_id=?", (list_id, uid)
+                "SELECT * FROM book_lists WHERE id=? AND user_id=?", (list_id, uid)
             ).fetchone()
             if not row:
                 return self.send_json({"error": "Liste bulunamadı"}, 404)
-            clash = conn.execute(
-                "SELECT 1 FROM book_lists WHERE user_id=? AND name=? AND id<>?", (uid, name, list_id)
-            ).fetchone()
-            if clash:
-                return self.send_json({"error": "Bu adda bir listen zaten var"}, 409)
-            conn.execute("UPDATE book_lists SET name=? WHERE id=?", (name, list_id))
+            if "name" in body:
+                name = str(body.get("name", "")).strip()[:80]
+                if not name:
+                    return self.send_json({"error": "Liste adı gerekli"}, 400)
+                clash = conn.execute(
+                    "SELECT 1 FROM book_lists WHERE user_id=? AND name=? AND id<>?",
+                    (uid, name, list_id)
+                ).fetchone()
+                if clash:
+                    return self.send_json({"error": "Bu adda bir listen zaten var"}, 409)
+                conn.execute("UPDATE book_lists SET name=? WHERE id=?", (name, list_id))
+            if "is_private" in body:
+                conn.execute(
+                    "UPDATE book_lists SET is_private=? WHERE id=?",
+                    (1 if body.get("is_private") else 0, list_id)
+                )
             conn.commit()
-            return self.send_json({"ok": True, "list": {"id": list_id, "name": name}})
+            refreshed = conn.execute("SELECT * FROM book_lists WHERE id=?", (list_id,)).fetchone()
+            return self.send_json({"ok": True, "list": serialize_book_list(conn, uid, refreshed)})
+        finally:
+            conn.close()
+
+    def toggle_list_follow(self, uid: int, list_id: int) -> None:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT * FROM book_lists WHERE id=?", (list_id,)).fetchone()
+            if not row:
+                return self.send_json({"error": "Liste bulunamadı"}, 404)
+            if row["user_id"] == uid:
+                return self.send_json({"error": "Kendi listeni takip edemezsin"}, 400)
+            if row["is_private"]:
+                return self.send_json({"error": "Bu liste özel"}, 403)
+            existing = conn.execute(
+                "SELECT 1 FROM list_follows WHERE list_id=? AND user_id=?", (list_id, uid)
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    "DELETE FROM list_follows WHERE list_id=? AND user_id=?", (list_id, uid)
+                )
+                active = False
+            else:
+                conn.execute(
+                    "INSERT INTO list_follows (list_id,user_id,created_at) VALUES (?,?,?)",
+                    (list_id, uid, now())
+                )
+                active = True
+            conn.commit()
+            count = conn.execute(
+                "SELECT COUNT(*) FROM list_follows WHERE list_id=?", (list_id,)
+            ).fetchone()[0]
+            return self.send_json({"active": active, "count": count})
         finally:
             conn.close()
 
@@ -5593,6 +5716,27 @@ class Handler(BaseHTTPRequestHandler):
         table = "comments" if kind == "post" else "scholar_comments"
         conn = connect()
         try:
+            conn.execute(f"DELETE FROM {table} WHERE id=?", (comment_id,))
+            conn.commit()
+            return self.send_json({"ok": True})
+        finally:
+            conn.close()
+
+    def delete_own_comment(self, uid: int, kind: str, comment_id: int) -> None:
+        """Kullanıcı kendi yorumunu silebilir; yönetici her yorumu silebilir."""
+        table = "comments" if kind == "post" else "scholar_comments"
+        conn = connect()
+        try:
+            row = conn.execute(
+                f"SELECT user_id FROM {table} WHERE id=?", (comment_id,)
+            ).fetchone()
+            if not row:
+                return self.send_json({"error": "Yorum bulunamadı"}, 404)
+            viewer = self.current_user()
+            if row["user_id"] != uid and not (viewer and viewer["is_admin"]):
+                return self.send_json({"error": "Bu yorumu silemezsin"}, 403)
+            if kind == "post":
+                conn.execute("DELETE FROM comments WHERE parent_id=?", (comment_id,))
             conn.execute(f"DELETE FROM {table} WHERE id=?", (comment_id,))
             conn.commit()
             return self.send_json({"ok": True})

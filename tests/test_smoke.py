@@ -601,7 +601,8 @@ class SmokeAPITests(unittest.TestCase):
             self.assertNotIn(text, index_html, "removed copy still present: " + text)
             self.assertNotIn(text, app_js, "removed copy still present: " + text)
         self.assertIn("id=\"circle-feed-back\"", index_html)
-        self.assertIn('data-i18n="Seçkiler"', index_html)
+        self.assertIn('data-i18n="Listelerim"', index_html)
+        self.assertNotIn('data-i18n="Seçkiler"', index_html)
         self.assertIn("Henüz alıntı paylaşmadın.", app_js)
 
     def test_back_navigation_filters_and_native_notifications_are_wired(self) -> None:
@@ -803,6 +804,14 @@ class SmokeAPITests(unittest.TestCase):
                 any(int(item.get("id", 0)) == post_id for item in data.get(key) or []),
                 "post missing from interactions.{}".format(key),
             )
+        commented = next(
+            item for item in data["commented"] if int(item.get("id", 0)) == post_id
+        )
+        self.assertTrue(commented.get("comment_id"), "commented item needs comment_id")
+        self.assertIn(
+            "interaction-comment", commented.get("comment_text") or "",
+            "commented item should carry the user's own comment text",
+        )
 
     def test_ilim_series_counts_real_activity(self) -> None:
         opener, _ = self.register_user()
@@ -1788,13 +1797,11 @@ class SmokeAPITests(unittest.TestCase):
             self.assertIn(added, source, "missing updated markup: " + added)
 
         settings = index_html.rsplit('<div class="settings-actions">', 1)[1].split("</div>", 1)[0]
-        self.assertLess(
-            settings.index('id="settings-reset"'),
-            settings.index('id="settings-save"'),
-            "Varsayılanlara dön should sit left of Kaydet",
-        )
+        self.assertIn('id="settings-reset"', settings)
+        self.assertNotIn('id="settings-save"', settings,
+                         "Ayarlar anında uygulanır; ayrı Kaydet düğmesi kaldırılmalı")
 
-        for button_id in ("journal-primary-btn", "settings-reset", "settings-save"):
+        for button_id in ("journal-primary-btn", "settings-reset"):
             match = re.search(r'<button[^>]*id="' + re.escape(button_id) + r'"[^>]*>', index_html)
             self.assertIsNotNone(match, "missing button: " + button_id)
             self.assertIn("btn-compact", match.group(0), button_id + " should stay compact")
